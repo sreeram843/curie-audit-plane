@@ -24,6 +24,23 @@ function backend(): string | null {
   }
 }
 
+/** The visitor's network, scrambled with the token as the key. The backend counts with it; no address is passed on. */
+async function networkMark(ip: string, token: string): Promise<string> {
+  let network = ip;
+  if (ip.includes(":")) {
+    // The first four groups of an IPv6 address are the network; the rest changes from device to device.
+    const [head, tail] = ip.split("::");
+    const left = head ? head.split(":") : [];
+    const right = tail ? tail.split(":") : [];
+    const all = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+    network = all.slice(0, 4).map((group) => (parseInt(group, 16) || 0).toString(16)).join(":");
+  }
+  const bytes = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", bytes.encode(token), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mark = await crypto.subtle.sign("HMAC", key, bytes.encode(network));
+  return [...new Uint8Array(mark)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function pass(request: Request): Promise<Response> {
   const { method } = request;
   const url = new URL(request.url);
@@ -54,6 +71,9 @@ async function pass(request: Request): Promise<Response> {
       headers: {
         Authorization: `Bearer ${token}`,
         "X-Forwarded-Proto": "https",
+        // Vercel sets x-real-ip itself and overwrites one sent by a visitor.
+        "X-Visitor-Network": await networkMark(request.headers.get("x-real-ip") ?? "unknown", token),
+        "ngrok-skip-browser-warning": "1",
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         ...(visitor ? { Cookie: visitor } : {}),
       },

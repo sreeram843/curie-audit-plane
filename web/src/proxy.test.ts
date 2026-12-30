@@ -61,6 +61,28 @@ describe("the go-between on Vercel", () => {
     expect(sent().has("user-agent")).toBe(false);
   });
 
+  it("sends a scrambled network mark, never the address", async () => {
+    const mark = async (ip?: string) => {
+      calls = [];
+      await ask("{}", ip ? { "x-real-ip": ip } : {});
+      return sent().get("x-visitor-network");
+    };
+    const one = await mark("203.0.113.9");
+    expect(one).toMatch(/^[0-9a-f]{64}$/);
+    expect(await mark("203.0.113.9")).toBe(one);
+    expect(await mark("203.0.113.10")).not.toBe(one);
+    // One home gets a whole IPv6 block, so the last half must not matter.
+    expect(await mark("2001:db8:1:2::1")).toBe(await mark("2001:db8:1:2:ffff:0:0:9"));
+    expect(await mark("2001:db8:1:3::1")).not.toBe(await mark("2001:db8:1:2::1"));
+    expect(await mark()).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify([...sent()])).not.toContain("203.0.113");
+  });
+
+  it("skips ngrok's warning page", async () => {
+    await GET(request("status"));
+    expect(sent().get("ngrok-skip-browser-warning")).toBe("1");
+  });
+
   it("refuses posts that are too long or could come from another site's form", async () => {
     expect((await ask("x".repeat(8193))).status).toBe(413);
     expect((await ask("{}", { "Content-Type": "text/plain" })).status).toBe(415);

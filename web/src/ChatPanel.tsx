@@ -189,7 +189,7 @@ function Exchange({ asked, patient, other, onRetry, onCite }: {
   const turn = useQuery({
     queryKey: ["turn", asked.id],
     queryFn: () => api.turn(asked.id),
-    refetchInterval: (query) => (!query.state.data || OPEN_STATES.has(query.state.data.state) ? 1000 : false),
+    refetchInterval: (query) => (!query.state.data || OPEN_STATES.has(query.state.data.state) ? 2000 : false),
   });
   const stop = useMutation({ mutationFn: () => api.stop(asked.id), onSettled: () => turn.refetch() });
   const state = turn.data?.state;
@@ -309,7 +309,8 @@ export function ChatPanel({ patient, asked, chosen, onChoose, onAsked, onCite, o
   const [text, setText] = useState("");
   const panel = useRef<HTMLElement>(null);
   const messages = useRef<HTMLDivElement>(null);
-  const status = useQuery({ queryKey: ["status"], queryFn: api.status, refetchInterval: 30_000 });
+  // The free tunnel allows 20,000 requests a month, so an open tab must not use many.
+  const status = useQuery({ queryKey: ["status"], queryFn: api.status, refetchInterval: 300_000 });
   const ask = useMutation({
     mutationFn: ({ kind, question, model }: Request) =>
       api.ask({ patient_id: patient.id, kind, ...(question ? { question } : {}), model }),

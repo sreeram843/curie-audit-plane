@@ -14,7 +14,7 @@ Branch `feat/chart-chat`, started from `papers/cmpb-submission`. **Nothing from 
 - The chat has a switch between DeepSeek (`deepseek-flash`, the default) and the local MedGemma. If one is down, it offers the other but never switches by itself.
 - The chat was scored on DeepSeek. Both question sets were run on it twice.
 
-Tests: 456 backend, 62 web, 33 console, all passing.
+Tests: 458 backend, 64 web, 33 console, all passing.
 
 ## DeepSeek setup
 

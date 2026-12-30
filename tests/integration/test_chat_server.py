@@ -2,6 +2,8 @@
 
 import plistlib
 import subprocess
+from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -52,6 +54,28 @@ def test_large_or_unmeasured_bodies_are_refused_before_they_are_read(env):
     assert client.post("/chat/turns", content=iter([b"{}"])).status_code == 411
     longest = {**ASK, "question": "\U0001f600" * 500}
     assert client.post("/chat/turns", json=longest).status_code == 202
+
+
+def test_clearing_cookies_does_not_reset_the_limit_for_a_network(env):
+    env.chat.limits = replace(env.chat.limits, per_network=3, max_waiting=50)
+    here, there = {**GOOD, "X-Visitor-Network": "a" * 64}, {**GOOD, "X-Visitor-Network": "b" * 64}
+
+    def ask_as_new_visitor(headers):
+        return TestClient(env.app, headers=headers).post("/chat/turns", json=ASK)
+
+    assert [ask_as_new_visitor(here).status_code for _ in range(4)] == [202, 202, 202, 429]
+    detail = ask_as_new_visitor(here).json()["detail"]
+    assert detail["code"] == "limit_reached" and detail["retry_at"] and "network" in detail["message"]
+    assert ask_as_new_visitor(there).status_code == 202
+    env.now += timedelta(hours=1, minutes=1)
+    assert ask_as_new_visitor(here).status_code == 202
+
+
+def test_a_network_is_never_written_down(env, tmp_path):
+    client = TestClient(env.app, headers={**GOOD, "X-Visitor-Network": "c" * 64})
+    finish(client, client.post("/chat/turns", json=ASK).json()["id"])
+    env.chat.close()
+    assert all(b"c" * 64 not in path.read_bytes() for path in tmp_path.rglob("*") if path.is_file())
 
 
 @pytest.mark.parametrize("token", ["", "short"])

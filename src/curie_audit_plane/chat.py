@@ -109,6 +109,8 @@ _RETIRED_TITLES = {"medications": "Check medications"}
 @dataclass(frozen=True)
 class ChatLimits:
     per_visitor: int = 20
+    # Clearing cookies makes a new visitor, not a new network.
+    per_network: int = 40
     per_hour: int = 200
     max_waiting: int = 5
 
@@ -168,6 +170,8 @@ class ChatService:
         self.models = {model.id: model for model in chosen}
         self._probed: dict[str, tuple[float, bool]] = {}
         self._lock = threading.RLock()
+        # Scrambled network marks, in memory only.
+        self._networks: dict[str, list[datetime]] = {}
         # Question text lives here only until the pipeline stores it as protected content.
         self._waiting_text: dict[str, str] = {}
         # One line per model, so a stuck one does not hold up the others.
@@ -235,7 +239,8 @@ class ChatService:
         }
 
     def ask(
-        self, visitor: str, patient_id: str, kind: str, question: str | None, model_id: str | None = None
+        self, visitor: str, patient_id: str, kind: str, question: str | None, model_id: str | None = None,
+        network: str | None = None,
     ) -> str:
         workflow = WORKFLOWS[kind]
         model = self.models.get(model_id or next(iter(self.models)))
@@ -268,7 +273,21 @@ class ChatService:
             ).fetchone()[0]
             if len(self._recent()) >= self.limits.per_hour or waiting >= self.limits.max_waiting:
                 raise ChatRefused(503, "busy", "Too many people are asking right now. Try again soon.")
+            since = self._now() - WINDOW
+            self._networks = {
+                key: kept for key, times in self._networks.items() if (kept := [at for at in times if at > since])
+            }
+            asked = self._networks.get(network, []) if network else []
+            if len(asked) >= self.limits.per_network:
+                raise ChatRefused(
+                    429,
+                    "limit_reached",
+                    f"Your network has asked {len(asked)} questions this hour.",
+                    retry_at=asked[len(asked) - self.limits.per_network] + WINDOW,
+                )
             turn_id = self._insert(visitor, patient_id, kind, model, expires=True)
+            if network:
+                self._networks[network] = [*asked, self._now()]
             self._waiting_text[turn_id] = text
         self._workers[model.id].submit(self._run, turn_id)
         return turn_id
