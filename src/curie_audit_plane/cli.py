@@ -191,6 +191,8 @@ def main(argv: list[str] | None = None) -> int:
     serve = sub.add_parser("serve", help="Start the local API")
     serve.add_argument("--host", default=settings.host)
     serve.add_argument("--port", type=int, default=settings.port)
+    public = sub.add_parser("serve-chat", help="Start only the chart chat, for a public tunnel to reach")
+    public.add_argument("--port", type=int, default=8096)
     args = parser.parse_args(argv)
     if args.command == "setup":
         from curie_audit_plane.auth import write_generated_local_tokens
@@ -257,6 +259,21 @@ def main(argv: list[str] | None = None) -> int:
         chat = _chat(pipeline)
         try:
             print("Recorded samples:", ", ".join(chat.create_samples()))
+        finally:
+            chat.close()
+        return 0
+    if args.command == "serve-chat":
+        import uvicorn
+
+        from curie_audit_plane.api.chat_app import create_chat_app
+
+        chat = _chat(pipeline)
+        try:
+            app = create_chat_app(chat, settings.chat_token)
+            # The tunnel connects from this computer. No access log: it would list visitors' record IDs.
+            uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False, server_header=False)
+        except ValueError as exc:
+            sys.exit(str(exc))
         finally:
             chat.close()
         return 0

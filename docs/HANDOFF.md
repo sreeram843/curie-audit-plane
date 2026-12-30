@@ -14,7 +14,7 @@ Branch `feat/chart-chat`, started from `papers/cmpb-submission`. **Nothing from 
 - The chat has a switch between DeepSeek (`deepseek-flash`, the default) and the local MedGemma. If one is down, it offers the other but never switches by itself.
 - The chat was scored on DeepSeek. Both question sets were run on it twice.
 
-Tests: 431 backend, 33 web, 33 console, all passing.
+Tests: 456 backend, 62 web, 33 console, all passing.
 
 ## DeepSeek setup
 
@@ -68,6 +68,6 @@ MedGemma, same questions: 19 of 31 right, 2 incomplete, 10 wrong. Only 3 of the 
 ## Decisions already made by the owner
 
 - No login, invented patients only, no human approval in the chat, audit storage on the Mac mini.
-- Later hosting on Vercel. **Publishing needs a separate go-ahead.**
+- Later hosting on Vercel. **Publishing needs a separate go-ahead.** The pieces are built and tried on one computer: `docs/deploy.md`.
 - Prompt versions that have been recorded are never edited. Add a new version, so old records replay.
 - Browser checks go through IronBee DevTools (`.cursor/rules/ironbee-devtools-use.mdc`).
