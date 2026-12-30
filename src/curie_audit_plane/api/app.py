@@ -5,8 +5,9 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from curie_audit_plane.api.chat_routes import chat_router
 from curie_audit_plane.auth import (
     GLOBAL_ACCESS_SCOPE,
     AuthConfig,
@@ -15,11 +16,19 @@ from curie_audit_plane.auth import (
     authorization_dependency,
     has_permission,
 )
+from curie_audit_plane.chat import ChatService
+from curie_audit_plane.fhir.mimic_demo import MimicDemo
 from curie_audit_plane.fhir.projection import project_audit_events, project_provenance
+from curie_audit_plane.ingest import ExternalTransaction
 from curie_audit_plane.integrity.chain import per_event_hash_statuses
-from curie_audit_plane.models.enums import HumanActionStatus
+from curie_audit_plane.models.enums import HumanActionStatus, TransactionStatus
 from curie_audit_plane.models.manifests import StructuredRationale
-from curie_audit_plane.pipeline import Pipeline, TransactionResult
+from curie_audit_plane.pipeline import (
+    DispositionConflictError,
+    ExternalReplayError,
+    Pipeline,
+    TransactionResult,
+)
 from curie_audit_plane.privacy import sanitize_override_policy_version, sanitize_prompt_version
 from curie_audit_plane.research import research_export
 from curie_audit_plane.store.content import CONTENT_REF_PATTERN
@@ -37,6 +46,13 @@ class RunRequest(BaseModel):
     @classmethod
     def _prompt_version(cls, value: str) -> str:
         return sanitize_prompt_version(value)
+
+
+class AskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    encounter_id: str = Field(min_length=1, max_length=64)
+    question: str = Field(min_length=1, max_length=500)
 
 
 class ReviewRequest(BaseModel):
@@ -61,7 +77,12 @@ def _serialize(result: TransactionResult) -> dict[str, object]:
     }
 
 
-def create_app(pipeline: Pipeline, auth: AuthConfig | None = None) -> FastAPI:
+def create_app(
+    pipeline: Pipeline,
+    auth: AuthConfig | None = None,
+    demo: MimicDemo | None = None,
+    chat: ChatService | None = None,
+) -> FastAPI:
     auth_config = auth if auth is not None else auth_from_settings()
     app = FastAPI(title="Curie Audit Plane", version="0.1.0")
     app.state.pipeline = pipeline
@@ -123,6 +144,44 @@ def create_app(pipeline: Pipeline, auth: AuthConfig | None = None) -> FastAPI:
         _access(result.transaction.transaction_id, principal, "run", "POST /transactions/run")
         return _serialize(result)
 
+    @app.get("/encounters")
+    def list_encounters(principal: Principal = Depends(_auth("run"))) -> dict[str, object]:
+        _access(GLOBAL_ACCESS_SCOPE, principal, "list_encounters", "GET /encounters")
+        return {"enabled": demo is not None, "encounters": demo.list_encounters() if demo else []}
+
+    @app.post("/transactions/ask")
+    def ask(
+        body: AskRequest,
+        principal: Principal = Depends(_auth("run")),
+    ) -> dict[str, object]:
+        if demo is None:
+            raise HTTPException(status_code=404, detail="no encounter dataset is configured")
+        try:
+            selection = demo.select(body.encounter_id, body.question)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="encounter not found") from exc
+        result = pipeline.run_transaction(
+            purpose="encounter-question",
+            prompt_version="encounter-question.v1",
+            actor=principal.actor,
+            role=principal.role.value,
+            selection=selection,
+            question=body.question,
+        )
+        _access(result.transaction.transaction_id, principal, "run", "POST /transactions/ask")
+        return _serialize(result)
+
+    @app.post("/transactions/ingest")
+    def ingest_transaction(
+        body: ExternalTransaction,
+        principal: Principal = Depends(_auth("ingest")),
+    ) -> dict[str, object]:
+        result = pipeline.ingest_external_transaction(body)
+        _access(
+            result.transaction.transaction_id, principal, "ingest", "POST /transactions/ingest"
+        )
+        return _serialize(result)
+
     @app.get("/transactions")
     def list_transactions(principal: Principal = Depends(_auth("read"))) -> list[dict[str, object | None]]:
         _access(GLOBAL_ACCESS_SCOPE, principal, "list", "GET /transactions")
@@ -168,6 +227,7 @@ def create_app(pipeline: Pipeline, auth: AuthConfig | None = None) -> FastAPI:
         body: ReviewRequest,
         principal: Principal = Depends(_auth("review")),
     ) -> dict[str, object]:
+        endpoint = f"POST /transactions/{transaction_id}/review"
         try:
             result = pipeline.record_human_action(
                 transaction_id,
@@ -178,9 +238,32 @@ def create_app(pipeline: Pipeline, auth: AuthConfig | None = None) -> FastAPI:
                 modified_output=body.modified_output,
                 override_policy_version=body.override_policy_version,
             )
+        except KeyError as exc:
+            _access(transaction_id, principal, "review", endpoint, result="missing")
+            raise HTTPException(status_code=404, detail="transaction not found") from exc
+        except DispositionConflictError as exc:
+            _access(transaction_id, principal, "review", endpoint, result="conflict")
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": exc.code,
+                    "message": str(exc),
+                    "human_action": exc.recorded_action,
+                    "recorded_at": exc.recorded_at.isoformat() if exc.recorded_at else None,
+                },
+            ) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        _access(transaction_id, principal, "review", f"POST /transactions/{transaction_id}/review")
+        if result.transaction.status == TransactionStatus.BLOCKED:
+            _access(transaction_id, principal, "review", endpoint, result="refused")
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "override_required",
+                    "message": "accepting a blocked output needs an override policy",
+                },
+            )
+        _access(transaction_id, principal, "review", endpoint)
         return _serialize(result)
 
     @app.get("/transactions/{transaction_id}/output")
@@ -193,7 +276,15 @@ def create_app(pipeline: Pipeline, auth: AuthConfig | None = None) -> FastAPI:
             _access(transaction_id, principal, "output", f"GET /transactions/{transaction_id}/output", result="missing")
             raise HTTPException(status_code=404, detail="structured output not recorded")
         _access(transaction_id, principal, "output", f"GET /transactions/{transaction_id}/output")
-        return {"output": result.output.model_dump(mode="json")}
+        body: dict[str, object] = {"output": result.output.model_dump(mode="json")}
+        asked = pipeline.load_question(transaction_id)
+        if asked is not None:
+            question, records = asked
+            body["question"] = question
+            body["sources"] = [
+                {"id": item["id"], "type": item["type"], "label": item["text"]} for item in records
+            ]
+        return body
 
     @app.post("/transactions/{transaction_id}/replay")
     def replay(
@@ -201,7 +292,16 @@ def create_app(pipeline: Pipeline, auth: AuthConfig | None = None) -> FastAPI:
         principal: Principal = Depends(_auth("replay")),
     ) -> dict[str, object]:
         _tx(transaction_id, principal, "replay", f"POST /transactions/{transaction_id}/replay")
-        result = pipeline.replay(transaction_id, actor=principal.actor, role=principal.role.value)
+        try:
+            result = pipeline.replay(
+                transaction_id, actor=principal.actor, role=principal.role.value
+            )
+        except ExternalReplayError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if not has_permission(principal.role, "output"):
+            result = result.without_output()
+        else:
+            _access(transaction_id, principal, "output", f"POST /transactions/{transaction_id}/replay")
         return result.model_dump(mode="json")
 
     @app.get("/transactions/{transaction_id}/export")
@@ -273,6 +373,9 @@ def create_app(pipeline: Pipeline, auth: AuthConfig | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="content not found") from exc
         _access(GLOBAL_ACCESS_SCOPE, principal, "content", f"GET /content/{digest}", extra=extra)
         return {"ref": ref, "bytes": payload.decode("utf-8")}
+
+    if chat is not None:
+        app.include_router(chat_router(chat, _auth("chat")))
 
     console_dist = Path(__file__).resolve().parents[3] / "console" / "dist"
     if console_dist.is_dir():

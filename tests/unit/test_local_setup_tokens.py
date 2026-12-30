@@ -22,3 +22,10 @@ def test_source_and_example_env_have_no_usable_tokens():
     assert "VITE_CAP_AUTH_TOKEN=\n" in example.replace("\r\n", "\n")
     for path in (root / "src").rglob("*.py"):
         assert "cap-dev-admin-token" not in path.read_text()
+
+
+def test_setup_gives_the_chat_its_own_token(tmp_path):
+    tokens = write_generated_local_tokens(tmp_path / ".env")
+    assert len(tokens["CAP_CHAT_TOKEN"]) == 64
+    assert tokens["CAP_CHAT_TOKEN"] != tokens["CAP_ADMIN_TOKEN"]
+    assert not any(key.startswith("VITE_") and value == tokens["CAP_CHAT_TOKEN"] for key, value in tokens.items())

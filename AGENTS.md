@@ -15,6 +15,8 @@ For UI work, also read the audit-console requirements in `docs/PRD.md` and follo
 
 Keep the first implementation narrow: one synthetic FHIR-to-LLM transaction from input acquisition through guardrails and human ACCEPT/MODIFY/REJECT disposition. The first adapter targets `curie-fhir`; `curie-prediction-pipeline` and `curie-gateway` are later integrations.
 
+One addition, requested by the project owner on 2026-12-29: a chart chat with no login over invented patients (`web/`, `/chat`). Its records are sealed without a human decision and must always say so (`human_review: NOT_REQUIRED`, "Not reviewed by a person"). The clinical transaction path still needs a person. The chat uses `fixtures/chat/patients.json` only, never the MIMIC demo or real patients. Publishing it needs a separate go-ahead.
+
 The audit plane observes and verifies neighboring systems. It does not replace the FHIR pipeline, deterministic alert-governance path, FHIR access gateway, LLM provider, or clinical reviewer.
 
 ## Non-negotiable safety rules
@@ -23,7 +25,7 @@ The audit plane observes and verifies neighboring systems. It does not replace t
 - Keep immutable audit records limited to metadata, opaque references, schemas, and digests needed for verification.
 - Represent model explanation as structured rationale with evidence, uncertainty, assumptions, and missing data.
 - Do not create or persist hidden chain-of-thought fields.
-- Use synthetic FHIR data until a separate approved data-handling boundary exists.
+- Use synthetic FHIR data until a separate approved data-handling boundary exists. One exception, approved 2026-12-29: the open MIMIC-IV Clinical Database Demo on FHIR (100 de-identified patients, ODbL), read from a folder outside this repository. Never commit its records, and never use credentialed MIMIC data here.
 - Never hardcode API keys, tokens, passwords, signing keys, or patient data.
 - Validate inputs at every API, file, tool, and model boundary.
 - Treat audit metadata, hashes, timestamps, and subject references as sensitive.
@@ -46,7 +48,7 @@ Use the status families and event names defined in `docs/PRD.md`; do not invent 
 
 Stop and ask for direction when a change would:
 
-- require real patient data or production EHR access;
+- require real patient data beyond the approved MIMIC-IV open demo, or production EHR access;
 - move an LLM onto the alert-firing path;
 - persist hidden reasoning or raw PHI in the immutable store;
 - change the research question, primary metric, or J-BHI contribution claim;

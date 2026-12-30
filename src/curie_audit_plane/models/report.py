@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from curie_audit_plane.models.enums import (
+    GuardrailStatus,
     HumanActionStatus,
     TransactionStatus,
     VerificationStatus,
@@ -21,6 +22,8 @@ class VerificationReport(BaseModel):
     hash_failures: list[str] = Field(default_factory=list)
     reason: str = ""
     content_ok: bool = True
+    # The *_ok flags stay true for a check that never ran; read `checks` to tell them apart.
+    checks: dict[str, VerificationStatus] = Field(default_factory=dict)
 
 
 class ReplayClassification(BaseModel):
@@ -34,6 +37,25 @@ class ReplayClassification(BaseModel):
     replay_output: dict | None = None
     original_event_id: str | None = None
     modified_event_id: str | None = None
+    output_withheld: bool = False
+
+    def without_output(self) -> "ReplayClassification":
+        return self.model_copy(
+            update={
+                "original_output": None,
+                "modified_output": None,
+                "replay_output": None,
+                "output_withheld": True,
+            }
+        )
+
+
+class WorstGuardrail(BaseModel):
+    rule_id: str
+    result: GuardrailStatus
+    message: str
+    result_count: int
+    check_count: int
 
 
 class TransactionOverview(BaseModel):
@@ -48,4 +70,5 @@ class TransactionOverview(BaseModel):
     event_count: int
     missing_event_count: int
     failed_event_count: int
+    worst_guardrail: WorstGuardrail | None = None
     schema_version: str = "1.0.0"

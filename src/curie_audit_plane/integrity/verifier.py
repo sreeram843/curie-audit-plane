@@ -5,10 +5,23 @@ from typing import Any
 from curie_audit_plane.integrity.chain import verify_chain
 from curie_audit_plane.integrity.merkle import MerkleProof, verify_merkle_proof
 from curie_audit_plane.integrity.signing import verify_signature
-from curie_audit_plane.models.enums import REQUIRED_SUCCESS_EVENTS, EventType, VerificationStatus
+from curie_audit_plane.models.enums import (
+    HUMAN_REVIEW_NOT_REQUIRED,
+    REQUIRED_SUCCESS_EVENTS,
+    EventType,
+    VerificationStatus,
+)
 from curie_audit_plane.models.event import AuditEventRecord
 from curie_audit_plane.models.manifests import IntegrityBatch
 from curie_audit_plane.models.report import VerificationReport
+
+
+def _required_events(events: list[AuditEventRecord]) -> list[EventType]:
+    """A record may declare at its start, under the hash chain, that no person reviews it."""
+    declared = events[0].payload_metadata.get("human_review") if events else None
+    if declared != HUMAN_REVIEW_NOT_REQUIRED:
+        return list(REQUIRED_SUCCESS_EVENTS)
+    return [item for item in REQUIRED_SUCCESS_EVENTS if item != EventType.HUMAN_ACTION_RECORDED]
 
 
 def _completed_leaf(events: list[AuditEventRecord]) -> str:
@@ -87,7 +100,7 @@ def verify_transaction(
         scope.append("content_refs")
     chain = verify_chain(events)
     present = {event.event_type for event in events}
-    missing = [event_type.value for event_type in REQUIRED_SUCCESS_EVENTS if event_type not in present]
+    missing = [event_type.value for event_type in _required_events(events) if event_type not in present]
     stale = _events_after_seal(events)
     claimed_id = transaction_id or (events[0].transaction_id if events else "")
 
@@ -129,6 +142,21 @@ def verify_transaction(
         merkle_ok = False
         reason = reason or "events appended after seal"
 
+    def _proof_check(ok: bool) -> VerificationStatus:
+        if not ok:
+            return VerificationStatus.FAILED
+        return VerificationStatus.VERIFIED if batch is not None else VerificationStatus.NOT_RUN
+
+    checks = {
+        "chain": VerificationStatus.VERIFIED if chain.ok else VerificationStatus.FAILED,
+        "merkle": _proof_check(merkle_ok),
+        "signature": _proof_check(signature_ok),
+        "content_refs": VerificationStatus.NOT_RUN,
+        "required_events": (
+            VerificationStatus.INCOMPLETE if missing else VerificationStatus.VERIFIED
+        ),
+    }
+
     if not chain.ok or not merkle_ok or not signature_ok:
         status = VerificationStatus.TAMPERED
         report_reason = chain.reason or reason or "integrity proof failed"
@@ -139,6 +167,7 @@ def verify_transaction(
         return VerificationReport(
             status=status,
             scope=scope,
+            checks=checks,
             chain_ok=chain.ok,
             merkle_ok=merkle_ok,
             signature_ok=signature_ok,
@@ -150,11 +179,17 @@ def verify_transaction(
         )
 
     content_ok, content_reason = _verify_content_refs(events, content_store)
+    if content_store is not None:
+        checks["content_refs"] = VerificationStatus.VERIFIED
     if not content_ok:
         tampered = "mismatch" in content_reason
+        checks["content_refs"] = (
+            VerificationStatus.FAILED if tampered else VerificationStatus.INCOMPLETE
+        )
         return VerificationReport(
             status=VerificationStatus.TAMPERED if tampered else VerificationStatus.INCOMPLETE,
             scope=scope,
+            checks=checks,
             chain_ok=True,
             merkle_ok=merkle_ok,
             signature_ok=signature_ok,
@@ -169,6 +204,7 @@ def verify_transaction(
         return VerificationReport(
             status=VerificationStatus.INCOMPLETE,
             scope=scope,
+            checks=checks,
             chain_ok=True,
             merkle_ok=merkle_ok,
             signature_ok=signature_ok,
@@ -182,6 +218,7 @@ def verify_transaction(
         return VerificationReport(
             status=VerificationStatus.FAILED,
             scope=scope,
+            checks=checks,
             chain_ok=True,
             merkle_ok=merkle_ok,
             signature_ok=signature_ok,
@@ -194,6 +231,7 @@ def verify_transaction(
     return VerificationReport(
         status=VerificationStatus.VERIFIED,
         scope=scope,
+        checks=checks,
         chain_ok=True,
         merkle_ok=merkle_ok,
         signature_ok=signature_ok,

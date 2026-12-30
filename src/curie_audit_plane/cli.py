@@ -2,10 +2,20 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from curie_audit_plane.adapters.factory import completer_from_settings
+from curie_audit_plane import weights_hash
+from curie_audit_plane.adapters.factory import (
+    completer_from_settings,
+    hosted_service,
+    model_available,
+)
+from curie_audit_plane.adapters.model_details import SAVED_WEIGHTS, WeightsFingerprint
+from curie_audit_plane.chat import ChatService
 from curie_audit_plane.config import settings
 from curie_audit_plane.evaluation.cohort import (
     MAX_COHORT_SIZE,
@@ -46,6 +56,45 @@ def _pipeline() -> Pipeline:
     )
 
 
+def _chat(pipeline: Pipeline) -> ChatService:
+    cfg = settings.for_chat()
+    # Same stores and keys; only the chat's model may be a hosted one.
+    return ChatService(
+        Pipeline(pipeline.services, completer=completer_from_settings(cfg, allow_hosted=True)),
+        settings.chat_db_path,
+        available=lambda: model_available(cfg, allow_hosted=True),
+        outside_service=hosted_service(cfg),
+    )
+
+
+def _fingerprint_model(model: str, folder: str, host: str | None) -> None:
+    if host:
+        # The script goes over standard input, so nothing is installed or left on the other machine.
+        done = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", host, f"python3 -I - {shlex.quote(folder)}"],
+            input=Path(weights_hash.__file__).read_text(encoding="utf-8"),
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+        if done.returncode:
+            sys.exit(f"Could not read the model files: {(done.stderr or '').strip()[-300:]}")
+        taken = WeightsFingerprint.model_validate_json(done.stdout)
+    else:
+        taken = WeightsFingerprint.model_validate(weights_hash.fingerprint(folder))
+    path = settings.model_weights_path
+    saved = SAVED_WEIGHTS.validate_json(path.read_bytes()) if path.exists() else {}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(SAVED_WEIGHTS.dump_json({**saved, model: taken}, indent=1) + b"\n")
+    print(f"{model}: {taken.file_count} files, {taken.size_bytes} bytes, sha256:{taken.files_sha256}")
+
+
+def _ssh_host(value: str) -> str:
+    if value.startswith("-"):
+        raise argparse.ArgumentTypeError("not a host name")
+    return value
+
+
 def _cohort_size(value: str) -> int:
     size = int(value)
     if not MIN_COHORT_SIZE <= size <= MAX_COHORT_SIZE:
@@ -69,7 +118,12 @@ def main(argv: list[str] | None = None) -> int:
     evaluate.add_argument("--output-dir", type=Path, default=Path("evaluation-results"))
     evaluate.add_argument("--encounters", type=_cohort_size, default=50)
     evaluate.add_argument("--repetitions", type=_repetition_count, default=1)
+    sub.add_parser("chat-samples", help="Record the public sample audits with the configured model")
     sub.add_parser("setup", help="Generate local bearer tokens into .env")
+    weigh = sub.add_parser("fingerprint-model", help="Save a fingerprint of a local model's files")
+    weigh.add_argument("model", help="Model ID, as the model server lists it")
+    weigh.add_argument("folder", help="Folder that holds the model files")
+    weigh.add_argument("--host", type=_ssh_host, help="Read the folder on this machine over SSH")
     serve = sub.add_parser("serve", help="Start the local API")
     serve.add_argument("--host", default=settings.host)
     serve.add_argument("--port", type=int, default=settings.port)
@@ -78,7 +132,10 @@ def main(argv: list[str] | None = None) -> int:
         from curie_audit_plane.auth import write_generated_local_tokens
 
         write_generated_local_tokens(Path(".env"))
-        print("Generated local admin and console tokens in .env. Restart the API and Vite console. Do not commit .env.")
+        print("Generated local admin, console and chat tokens in .env. Restart the API and both web apps. Do not commit .env.")
+        return 0
+    if args.command == "fingerprint-model":
+        _fingerprint_model(args.model, args.folder, args.host)
         return 0
     if args.command == "evaluate":
         args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -128,12 +185,22 @@ def main(argv: list[str] | None = None) -> int:
         print(result.transaction.transaction_id, result.transaction.status.value)
         print("verification", result.verification.status.value)
         return 0
+    if args.command == "chat-samples":
+        chat = _chat(pipeline)
+        try:
+            print("Recorded samples:", ", ".join(chat.create_samples()))
+        finally:
+            chat.close()
+        return 0
     if args.command == "serve":
         import uvicorn
 
         from curie_audit_plane.api.app import create_app
+        from curie_audit_plane.fhir.mimic_demo import MimicDemo
 
-        uvicorn.run(create_app(pipeline), host=args.host, port=args.port)
+        demo = MimicDemo(settings.mimic_demo_dir) if settings.mimic_demo_dir else None
+        chat = _chat(pipeline) if settings.chat_token else None
+        uvicorn.run(create_app(pipeline, demo=demo, chat=chat), host=args.host, port=args.port)
         return 0
     return 1
 

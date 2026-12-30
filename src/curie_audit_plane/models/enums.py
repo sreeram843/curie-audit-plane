@@ -28,6 +28,14 @@ class GuardrailStatus(StrEnum):
     ERROR = "ERROR"
 
 
+GUARDRAIL_SEVERITY = (
+    GuardrailStatus.PASS,
+    GuardrailStatus.WARN,
+    GuardrailStatus.BLOCK,
+    GuardrailStatus.ERROR,
+)
+
+
 class GuardrailScope(StrEnum):
     INPUT = "input"
     CONTEXT = "context"
@@ -90,6 +98,9 @@ REQUIRED_SUCCESS_EVENTS = (
     EventType.INTEGRITY_PROOF_COMMITTED,
     EventType.TRANSACTION_COMPLETED,
 )
+
+# Value of `human_review` on transaction.started when no person decides on the output.
+HUMAN_REVIEW_NOT_REQUIRED = "NOT_REQUIRED"
 
 FORBIDDEN_PAYLOAD_METADATA_KEYS = frozenset(
     {

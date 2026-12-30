@@ -29,6 +29,13 @@ export type TransactionOverview = {
   event_count: number;
   missing_event_count: number;
   failed_event_count: number;
+  worst_guardrail: {
+    rule_id: string;
+    result: string;
+    message: string;
+    result_count: number;
+    check_count: number;
+  } | null;
 };
 
 export const STAGE_ORDER = [
@@ -170,12 +177,44 @@ export function formatEventTime(iso: string): string {
   return match ? `${match[1].slice(0, 12)}Z` : iso;
 }
 
-export function latestGuardrail(events: EventRecord[]): { result: string; message: string } | null {
-  const matches = events.filter((event) => event.event_type === "guardrail.completed");
-  if (!matches.length) return null;
-  const last = matches[matches.length - 1];
+export type StructuredOutput = {
+  summary: string;
+  findings: { text: string; evidence_refs: string[] }[];
+  evidence_references: string[];
+  uncertainty: string;
+  assumptions: string[];
+  missing_data: string[];
+  follow_up_questions: string[];
+};
+
+export type ModificationDraft = {
+  summary: string;
+  findings: { text: string; evidence: string }[];
+  uncertainty: string;
+};
+
+export function draftFromOutput(output: StructuredOutput): ModificationDraft {
   return {
-    result: String(last.payload_metadata.result ?? last.status),
-    message: String(last.payload_metadata.message ?? ""),
+    summary: output.summary,
+    findings: output.findings.map((finding) => ({ text: finding.text, evidence: finding.evidence_refs.join(", ") })),
+    uncertainty: output.uncertainty,
+  };
+}
+
+/** Apply the reviewer's edits; fields the draft does not cover keep the model's values. */
+export function outputFromDraft(original: StructuredOutput, draft: ModificationDraft): StructuredOutput {
+  const findings = draft.findings.map((finding) => ({
+    text: finding.text.trim(),
+    evidence_refs: [...new Set(finding.evidence.split(/[\s,]+/).filter(Boolean))],
+  }));
+  const wasCited = new Set(original.findings.flatMap((finding) => finding.evidence_refs));
+  const cited = new Set(findings.flatMap((finding) => finding.evidence_refs));
+  const kept = original.evidence_references.filter((ref) => cited.has(ref) || !wasCited.has(ref));
+  return {
+    ...original,
+    summary: draft.summary.trim(),
+    findings,
+    evidence_references: [...new Set([...kept, ...cited])],
+    uncertainty: draft.uncertainty.trim(),
   };
 }

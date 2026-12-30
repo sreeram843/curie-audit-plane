@@ -1,4 +1,6 @@
+from curie_audit_plane.models.enums import GUARDRAIL_SEVERITY, EventType, GuardrailStatus
 from curie_audit_plane.models.event import AuditEventRecord
+from curie_audit_plane.models.report import WorstGuardrail
 from curie_audit_plane.stages import stage_for
 
 STAGE_FLOW = [
@@ -17,6 +19,29 @@ CAPTION = (
     "Recorded artifact flow (edge width = artifact count). "
     "Width does not imply causal influence."
 )
+
+
+def _guardrail_result(event: AuditEventRecord) -> GuardrailStatus:
+    try:
+        return GuardrailStatus(str(event.payload_metadata.get("result")))
+    except ValueError:
+        return GuardrailStatus.ERROR  # an unreadable result is never better than a failed check
+
+
+def worst_guardrail(events: list[AuditEventRecord]) -> WorstGuardrail | None:
+    checks = [event for event in events if event.event_type == EventType.GUARDRAIL_COMPLETED]
+    if not checks:
+        return None
+    results = [_guardrail_result(event) for event in checks]
+    worst = max(results, key=GUARDRAIL_SEVERITY.index)
+    metadata = checks[results.index(worst)].payload_metadata
+    return WorstGuardrail(
+        rule_id=str(metadata.get("rule_id") or ""),
+        result=worst,
+        message=str(metadata.get("message") or ""),
+        result_count=results.count(worst),
+        check_count=len(checks),
+    )
 
 
 def _handoff_event_ids(

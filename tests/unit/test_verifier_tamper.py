@@ -222,3 +222,38 @@ def test_missing_protected_content_is_incomplete(tmp_path):
     assert report.status == VerificationStatus.INCOMPLETE
     assert report.content_ok is False
     assert "content" in report.reason.lower() or "missing" in report.reason.lower()
+
+
+def test_checks_name_what_failed_and_what_did_not_run(tmp_path):
+    from curie_audit_plane.store.content import ProtectedContentStore
+
+    events = _chained_events()
+    private_key, public_key = generate_keypair()
+    _, other_public = generate_keypair()
+    batch = _signed_batch(events, private_key)
+
+    wrong_key = verify_transaction(events, batch, other_public).checks
+    assert wrong_key["signature"] == VerificationStatus.FAILED
+    assert wrong_key["merkle"] == VerificationStatus.VERIFIED
+    assert wrong_key["content_refs"] == VerificationStatus.NOT_RUN
+
+    store = ProtectedContentStore(tmp_path / "protected")
+    mutated = [*events]
+    mutated[4] = events[4].model_copy(update={"payload_metadata": {"model_version": "mutated"}})
+    broken_chain = verify_transaction(mutated, batch, public_key, content_store=store).checks
+    assert broken_chain["chain"] == VerificationStatus.FAILED
+    assert broken_chain["content_refs"] == VerificationStatus.NOT_RUN
+
+
+def test_checks_report_missing_content_as_incomplete(tmp_path):
+    from curie_audit_plane.store.content import ProtectedContentStore
+
+    events = _chained_events()
+    events[3] = events[3].model_copy(update={"payload_ref": f"sha256:{'0' * 64}"})
+    events = link_chain(events)
+    private_key, public_key = generate_keypair()
+    store = ProtectedContentStore(tmp_path / "protected")
+    report = verify_transaction(
+        events, _signed_batch(events, private_key), public_key, content_store=store
+    )
+    assert report.checks["content_refs"] == VerificationStatus.INCOMPLETE

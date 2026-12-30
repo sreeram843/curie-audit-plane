@@ -63,6 +63,10 @@ class ModelManifest(BaseModel):
     seed: int | None = None
     requested_at: datetime | None = None
     responded_at: datetime | None = None
+    requested_model: str | None = None
+    # The provider's own description of the model, and of this reply. Copied, not checked.
+    details: dict[str, object] | None = None
+    reply: dict[str, object] | None = None
 
 
 class EvidenceItem(BaseModel):

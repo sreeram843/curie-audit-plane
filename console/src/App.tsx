@@ -1,20 +1,24 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import ReactECharts from "echarts-for-react";
+import { AskPanel, QuestionAnswer, type Source } from "./AskPanel";
 import { api, downloadJson } from "./api";
 import {
   FLOW_STAGES,
   chainLabel,
   consecutiveRuns,
+  draftFromOutput,
   eventForEvidence,
   eventHashStatuses,
   filterEvents,
   formatEventTime,
-  latestGuardrail,
+  outputFromDraft,
   sortEvents,
   stageFor,
   statusLabel,
   type EventRecord,
+  type ModificationDraft,
+  type StructuredOutput,
   type TransactionOverview,
 } from "./viewModel";
 
@@ -40,25 +44,14 @@ type Detail = {
   verification: {
     status: string;
     scope: string[];
-    chain_ok: boolean;
-    merkle_ok: boolean;
-    signature_ok: boolean;
     key_id: string;
     verified_at: string;
     missing_events: string[];
     hash_failures: string[];
     reason: string;
-    content_ok?: boolean;
+    checks: Record<string, string>;
   };
-  output: {
-    summary: string;
-    findings: { text: string; evidence_refs: string[] }[];
-    evidence_references: string[];
-    uncertainty: string;
-    assumptions: string[];
-    missing_data: string[];
-    follow_up_questions: string[];
-  } | null;
+  output: StructuredOutput | null;
 };
 
 type Sankey = {
@@ -80,6 +73,7 @@ type Replay = {
   replay_output?: Detail["output"];
   original_event_id?: string | null;
   modified_event_id?: string | null;
+  output_withheld?: boolean;
 };
 
 type OperationStatus = {
@@ -118,6 +112,10 @@ function OperationFeedback({
       </span>
     </div>
   );
+}
+
+function checkLabel(checks: Record<string, string>, name: string): string {
+  return statusLabel(checks[name] ?? "NOT_RUN");
 }
 
 function toneForStatus(status: string): string {
@@ -175,6 +173,8 @@ export function App() {
   const [sortKey, setSortKey] = useState<keyof EventRecord>("sequence_number");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [comment, setComment] = useState("");
+  const [draft, setDraft] = useState<ModificationDraft | null>(null);
+  const [overridePolicy, setOverridePolicy] = useState("");
   const [linkedEventIds, setLinkedEventIds] = useState<string[] | null>(null);
   const [sankeyZoom, setSankeyZoom] = useState(1);
   const [sankeyPan, setSankeyPan] = useState({ x: 0, y: 0 });
@@ -193,7 +193,7 @@ export function App() {
     mutationFn: () => api<Detail>("/transactions/run", { method: "POST", body: JSON.stringify({}) }),
     onSuccess: (data) => {
       const id = data.transaction.transaction_id;
-      setSelectedId(id);
+      selectTransaction(id);
       setOperation({ label: "Transaction", state: "success" });
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["transaction", id] });
@@ -220,7 +220,7 @@ export function App() {
     queryKey: ["output", selectedId],
     enabled: Boolean(selectedId),
     retry: false,
-    queryFn: () => api<{ output: Detail["output"] }>(`/transactions/${selectedId}/output`),
+    queryFn: () => api<{ output: Detail["output"]; question?: string; sources?: Source[] }>(`/transactions/${selectedId}/output`),
   });
 
   const sankeyQuery = useQuery({
@@ -269,28 +269,24 @@ export function App() {
         body: JSON.stringify({
           action,
           comment,
-          modified_output:
-            action === "MODIFY"
-              ? {
-                  summary: comment || "Clinician-adjusted summary.",
-                  findings: [{ text: "Reviewer-modified finding", evidence_refs: ["obs-bp-TEST-00001"] }],
-                  evidence_references: ["obs-bp-TEST-00001"],
-                  uncertainty: "Human modification applied.",
-                  assumptions: [],
-                  missing_data: [],
-                  follow_up_questions: [],
-                }
-              : undefined,
+          modified_output: action === "MODIFY" ? modifiedOutput : undefined,
+          override_policy_version: action === "ACCEPT" && blocked ? overridePolicy : undefined,
         }),
       }),
     onSuccess: () => {
       setOperation({ label: "Review action", state: "success" });
+      setDraft(null);
+    },
+    onError: (error) => setOperation({ label: "Review action", state: "error", detail: errorDetail(error) }),
+    // Also after a failure: a conflict means the record already changed.
+    onSettled: () => {
+      clearRecordResults();
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["transaction", selectedId] });
       queryClient.invalidateQueries({ queryKey: ["events", selectedId] });
       queryClient.invalidateQueries({ queryKey: ["sankey", selectedId] });
       queryClient.invalidateQueries({ queryKey: ["output", selectedId] });
     },
-    onError: (error) => setOperation({ label: "Review action", state: "error", detail: errorDetail(error) }),
   });
 
   useEffect(() => {
@@ -313,12 +309,21 @@ export function App() {
   );
   const active = filtered.find((event) => event.event_id === activeEventId) ?? filtered[0];
   const overview = detail.data?.overview;
+  // Chat records say at their start, under the hash chain, that no person decides on them.
+  const reviewNotRequired = events[0]?.payload_metadata.human_review === "NOT_REQUIRED";
   const verification = verify.data ?? detail.data?.verification;
   const output = outputQuery.data?.output ?? null;
   const sankey = sankeyQuery.data;
   const chain = overview ? chainLabel(overview.status, overview.verification_status) : "NOT_RUN";
   const hashStatuses = eventHashStatuses(events);
-  const guard = latestGuardrail(events);
+  const guard = overview?.worst_guardrail ?? null;
+  const blocked = overview?.status === "BLOCKED";
+  const modifiedOutput = output && draft ? outputFromDraft(output, draft) : undefined;
+  const modificationReady =
+    modifiedOutput !== undefined &&
+    modifiedOutput.summary !== "" &&
+    modifiedOutput.findings.every((finding) => finding.text !== "") &&
+    JSON.stringify(modifiedOutput) !== JSON.stringify(output);
   const counts = FLOW_STAGES.map((stage) => ({
     ...stage,
     count: events.filter((event) => stageFor(event.event_type) === stage.id).length,
@@ -369,7 +374,26 @@ export function App() {
     setActiveEventId(null);
     setExpanded({});
     setComment("");
+    setDraft(null);
+    setOverridePolicy("");
+    clearRecordResults();
     setOperation(null);
+  }
+
+  /** Verify and replay results describe one record at one moment; never show them for another. */
+  function clearRecordResults() {
+    verify.reset();
+    replay.reset();
+  }
+
+  function editFinding(index: number, change: Partial<ModificationDraft["findings"][number]>) {
+    setDraft(
+      (current) =>
+        current && {
+          ...current,
+          findings: current.findings.map((finding, at) => (at === index ? { ...finding, ...change } : finding)),
+        },
+    );
   }
 
   function beginOperation(label: string) {
@@ -511,6 +535,12 @@ export function App() {
           </button>
           <OperationFeedback operation={operation} announce />
         </div>
+        <AskPanel
+          onAsked={(id) => {
+            selectTransaction(id);
+            queryClient.invalidateQueries({ queryKey: ["transactions"] });
+          }}
+        />
         <div className="rail-head">
           <div className="kicker" style={{ letterSpacing: "0.16em" }}>
             Transactions
@@ -576,6 +606,13 @@ export function App() {
                 </div>
               </div>
             </header>
+            {outputQuery.data?.question && outputQuery.data.output ? (
+              <QuestionAnswer
+                question={outputQuery.data.question}
+                output={outputQuery.data.output}
+                sources={outputQuery.data.sources ?? []}
+              />
+            ) : null}
             <section className="tiles" aria-label="Transaction overview">
               <article className="tile" data-tile="" style={{ borderTopColor: toneForLifecycle(overview.status, overview.failed_event_count) }}>
                 <div className="tile-label">Transaction</div>
@@ -606,7 +643,11 @@ export function App() {
                     {statusLabel(guardValue)}
                   </div>
                 </div>
-                <div className="tile-note">{guard?.message || "No guardrail event recorded yet"}</div>
+                <div className="tile-note">
+                  {guard
+                    ? `${guard.result_count} of ${guard.check_count} checks${guard.message ? ` · ${guard.message}` : ""}`
+                    : "No guardrail event recorded yet"}
+                </div>
               </article>
               <article className="tile" data-tile="" style={{ borderTopColor: missingStages.length ? "var(--warn)" : "var(--ok)" }}>
                 <div className="tile-label">Evidence</div>
@@ -624,11 +665,13 @@ export function App() {
                 <div className="tile-label">Human action</div>
                 <div className="tile-value-row">
                   <div className="tile-value" style={{ color: toneForStatus(overview.human_action) }}>
-                    {statusLabel(overview.human_action)}
+                    {reviewNotRequired ? "None" : statusLabel(overview.human_action)}
                   </div>
                 </div>
                 <div className="tile-note">
-                  {overview.human_action === "PENDING"
+                  {reviewNotRequired
+                    ? "Not reviewed by a person"
+                    : overview.human_action === "PENDING"
                     ? "No accept / modify / reject on record"
                     : "Recorded human disposition"}
                 </div>
@@ -1131,15 +1174,15 @@ export function App() {
                 </div>
                 <div className="dim-row">
                   <div className="dim-key">chain</div>
-                  <div className="dim-val">{verification.chain_ok ? statusLabel("PASS") : statusLabel("FAILED")}</div>
+                  <div className="dim-val">{checkLabel(verification.checks, "chain")}</div>
                 </div>
                 <div className="dim-row">
                   <div className="dim-key">merkle</div>
-                  <div className="dim-val">{verification.merkle_ok ? statusLabel("PASS") : statusLabel("FAILED")}</div>
+                  <div className="dim-val">{checkLabel(verification.checks, "merkle")}</div>
                 </div>
                 <div className="dim-row">
                   <div className="dim-key">signature</div>
-                  <div className="dim-val">{verification.signature_ok ? statusLabel("PASS") : statusLabel("FAILED")}</div>
+                  <div className="dim-val">{checkLabel(verification.checks, "signature")}</div>
                 </div>
                 <div className="dim-row">
                   <div className="dim-key">key_id</div>
@@ -1151,7 +1194,7 @@ export function App() {
                 </div>
                 <div className="dim-row">
                   <div className="dim-key">content refs</div>
-                  <div className="dim-val">{verification.content_ok === false ? statusLabel("FAILED") : statusLabel("PASS")}</div>
+                  <div className="dim-val">{checkLabel(verification.checks, "content_refs")}</div>
                 </div>
                 <div className="dim-row">
                   <div className="dim-key">missing</div>
@@ -1172,6 +1215,12 @@ export function App() {
                     Replay {statusLabel(replay.data.result)}: original {replay.data.original_digest.slice(0, 12)}… vs {replay.data.replay_digest.slice(0, 12)}…
                     {replay.data.reasons.length ? ` (${replay.data.reasons.join("; ")})` : ""}
                   </div>
+                  {replay.data.output_withheld ? (
+                    <p className="note">
+                      You can see the replay result but not the output text. Reading it needs separately authorized output
+                      access.
+                    </p>
+                  ) : (
                   <div className="replay-grid">
                     <section>
                       <h3>Original output</h3>
@@ -1194,6 +1243,7 @@ export function App() {
                       <pre className="json">{JSON.stringify(replay.data.replay_output ?? null, null, 2)}</pre>
                     </section>
                   </div>
+                  )}
                 </div>
               ) : null}
             </div>
@@ -1269,17 +1319,94 @@ export function App() {
               </p>
             )}
           </div>
-          {overview?.human_action === "PENDING" ? (
+          {overview?.human_action === "PENDING" && !reviewNotRequired ? (
             <div className="signoff">
               <div className="kicker" style={{ letterSpacing: "0.14em" }}>
                 Sign-off
               </div>
               <textarea value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Reason for the record" />
+              {draft ? (
+                <div className="modify-form">
+                  <label>
+                    Summary
+                    <textarea value={draft.summary} onChange={(event) => setDraft({ ...draft, summary: event.target.value })} />
+                  </label>
+                  {draft.findings.map((finding, index) => (
+                    <fieldset key={index}>
+                      <label>
+                        Finding {index + 1}
+                        <textarea value={finding.text} onChange={(event) => editFinding(index, { text: event.target.value })} />
+                      </label>
+                      <label>
+                        Evidence for finding {index + 1}
+                        <input
+                          value={finding.evidence}
+                          placeholder="Evidence IDs, separated by commas"
+                          onChange={(event) => editFinding(index, { evidence: event.target.value })}
+                        />
+                      </label>
+                      {finding.evidence.trim() ? null : (
+                        <p className="note">No evidence linked to finding {index + 1}.</p>
+                      )}
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={() =>
+                          setDraft({ ...draft, findings: draft.findings.filter((_, at) => at !== index) })
+                        }
+                      >
+                        Remove finding {index + 1}
+                      </button>
+                    </fieldset>
+                  ))}
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => setDraft({ ...draft, findings: [...draft.findings, { text: "", evidence: "" }] })}
+                  >
+                    Add finding
+                  </button>
+                  <label>
+                    Uncertainty
+                    <textarea
+                      value={draft.uncertainty}
+                      onChange={(event) => setDraft({ ...draft, uncertainty: event.target.value })}
+                    />
+                  </label>
+                  <p className="note">The original output stays on the record next to your version.</p>
+                  <div className="signoff-actions modify-actions">
+                    <button
+                      type="button"
+                      data-action="MODIFY"
+                      disabled={actionBusy || !modificationReady}
+                      onClick={() => submitReview("MODIFY")}
+                    >
+                      {review.isPending ? "Modifying…" : "Submit modification"}
+                    </button>
+                    <button type="button" className="ghost" disabled={actionBusy} onClick={() => setDraft(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+              <>
+              {blocked ? (
+                <div className="modify-form">
+                  <p className="note">A guardrail blocked this output. Accepting it needs an override policy.</p>
+                  <label>
+                    Override policy
+                    <select value={overridePolicy} onChange={(event) => setOverridePolicy(event.target.value)}>
+                      <option value="">None</option>
+                      <option value="override.v1">override.v1</option>
+                    </select>
+                  </label>
+                </div>
+              ) : null}
               <div className="signoff-actions">
                 <button
                   type="button"
                   data-action="ACCEPT"
-                  disabled={actionBusy}
+                  disabled={actionBusy || (blocked && !overridePolicy)}
                   onClick={() => submitReview("ACCEPT")}
                 >
                   {review.isPending && review.variables === "ACCEPT" ? "Accepting…" : "ACCEPT"}
@@ -1287,10 +1414,10 @@ export function App() {
                 <button
                   type="button"
                   data-action="MODIFY"
-                  disabled={actionBusy}
-                  onClick={() => submitReview("MODIFY")}
+                  disabled={actionBusy || !output}
+                  onClick={() => output && setDraft(draftFromOutput(output))}
                 >
-                  {review.isPending && review.variables === "MODIFY" ? "Modifying…" : "MODIFY"}
+                  MODIFY
                 </button>
                 <button
                   type="button"
@@ -1301,6 +1428,8 @@ export function App() {
                   {review.isPending && review.variables === "REJECT" ? "Rejecting…" : "REJECT"}
                 </button>
               </div>
+              </>
+              )}
             </div>
           ) : null}
         </div>

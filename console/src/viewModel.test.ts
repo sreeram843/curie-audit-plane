@@ -3,8 +3,10 @@ import eventStages from "../../contracts/event-stages.json";
 import {
   chainLabel,
   consecutiveRuns,
+  draftFromOutput,
   eventHashStatuses,
   filterEvents,
+  outputFromDraft,
   sortEvents,
   stageFor,
   statusLabel,
@@ -103,5 +105,33 @@ describe("audit console view model", () => {
     expect(tampered["1"]).toBe("TAMPERED");
     const verified = eventHashStatuses([{ ...sample[1], hash_status: "VERIFIED" }]);
     expect(verified["0"]).toBe("VERIFIED");
+  });
+});
+
+describe("modification draft", () => {
+  const original = {
+    summary: "S",
+    findings: [
+      { text: "A", evidence_refs: ["ev-1"] },
+      { text: "B", evidence_refs: ["ev-2"] },
+    ],
+    evidence_references: ["ev-0", "ev-1", "ev-2"],
+    uncertainty: "U",
+    assumptions: ["x"],
+    missing_data: ["y"],
+    follow_up_questions: ["z"],
+  };
+
+  it("round-trips an unedited output", () => {
+    expect(outputFromDraft(original, draftFromOutput(original))).toEqual(original);
+  });
+
+  it("drops evidence cited only by a removed finding and adds newly cited evidence", () => {
+    const draft = draftFromOutput(original);
+    draft.findings = [{ text: "A", evidence: "ev-1, ev-9 ev-9" }];
+    const edited = outputFromDraft(original, draft);
+    expect(edited.findings).toEqual([{ text: "A", evidence_refs: ["ev-1", "ev-9"] }]);
+    expect(edited.evidence_references).toEqual(["ev-0", "ev-1", "ev-9"]);
+    expect(edited.assumptions).toEqual(["x"]);
   });
 });

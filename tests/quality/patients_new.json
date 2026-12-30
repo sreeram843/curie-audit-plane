@@ -1,0 +1,4372 @@
+{
+ "notice": "Invented patients for tests only. No real person is described.",
+ "patients": [
+  {
+   "id": "nadia-haddad",
+   "bundle": {
+    "resourceType": "Bundle",
+    "type": "collection",
+    "timestamp": "2026-12-29T08:00:00Z",
+    "entry": [
+     {
+      "fullUrl": "urn:curie:nh-patient",
+      "resource": {
+       "resourceType": "Patient",
+       "id": "nh-patient",
+       "name": [
+        {
+         "given": [
+          "Nadia"
+         ],
+         "family": "Haddad"
+        }
+       ],
+       "identifier": [
+        {
+         "system": "urn:curie:synthetic",
+         "value": "SYN-20511"
+        }
+       ],
+       "gender": "female",
+       "birthDate": "1987-11-09"
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-stay",
+      "resource": {
+       "resourceType": "Encounter",
+       "id": "nh-stay",
+       "status": "in-progress",
+       "class": {
+        "code": "IMP"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "period": {
+        "start": "2026-12-28"
+       },
+       "location": [
+        {
+         "location": {
+          "display": "Bed 3D"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-problem-1",
+      "resource": {
+       "resourceType": "Condition",
+       "id": "nh-problem-1",
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "code": {
+        "text": "Diabetic ketoacidosis"
+       }
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-problem-2",
+      "resource": {
+       "resourceType": "Condition",
+       "id": "nh-problem-2",
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "code": {
+        "text": "Type 1 diabetes"
+       }
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-problem-3",
+      "resource": {
+       "resourceType": "Condition",
+       "id": "nh-problem-3",
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "code": {
+        "text": "Asthma"
+       }
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-allergy-1",
+      "resource": {
+       "resourceType": "AllergyIntolerance",
+       "id": "nh-allergy-1",
+       "patient": {
+        "reference": "Patient/nh-patient"
+       },
+       "code": {
+        "text": "Latex"
+       }
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-med-1",
+      "resource": {
+       "resourceType": "MedicationRequest",
+       "id": "nh-med-1",
+       "status": "active",
+       "intent": "order",
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "authoredOn": "2026-12-28",
+       "medicationCodeableConcept": {
+        "text": "Insulin infusion"
+       },
+       "dosageInstruction": [
+        {
+         "text": "4 units/h IV, continuous"
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-med-2",
+      "resource": {
+       "resourceType": "MedicationRequest",
+       "id": "nh-med-2",
+       "status": "active",
+       "intent": "order",
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "authoredOn": "2026-12-28",
+       "medicationCodeableConcept": {
+        "text": "Potassium chloride"
+       },
+       "dosageInstruction": [
+        {
+         "text": "20 mmol in each litre of fluid"
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-med-3",
+      "resource": {
+       "resourceType": "MedicationRequest",
+       "id": "nh-med-3",
+       "status": "active",
+       "intent": "order",
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "authoredOn": "2026-12-28",
+       "medicationCodeableConcept": {
+        "text": "Salbutamol"
+       },
+       "dosageInstruction": [
+        {
+         "text": "2 puffs inhaled, as needed"
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-hr-28-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-hr-28-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:00:00Z",
+       "valueQuantity": {
+        "value": 124,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-rr-28-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-rr-28-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:00:00Z",
+       "valueQuantity": {
+        "value": 28,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-spo2-28-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-spo2-28-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:00:00Z",
+       "valueQuantity": {
+        "value": 97,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-temp-28-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-temp-28-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:00:00Z",
+       "valueQuantity": {
+        "value": 37.0,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-bp-28-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-bp-28-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 96,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 58,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-hr-28-1200",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-hr-28-1200",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T12:00:00Z",
+       "valueQuantity": {
+        "value": 118,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-rr-28-1200",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-rr-28-1200",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T12:00:00Z",
+       "valueQuantity": {
+        "value": 26,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-spo2-28-1200",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-spo2-28-1200",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T12:00:00Z",
+       "valueQuantity": {
+        "value": 97,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-temp-28-1200",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-temp-28-1200",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T12:00:00Z",
+       "valueQuantity": {
+        "value": 37.1,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-bp-28-1200",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-bp-28-1200",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T12:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 100,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 60,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-hr-28-1600",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-hr-28-1600",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T16:00:00Z",
+       "valueQuantity": {
+        "value": 112,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-rr-28-1600",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-rr-28-1600",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T16:00:00Z",
+       "valueQuantity": {
+        "value": 24,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-spo2-28-1600",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-spo2-28-1600",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T16:00:00Z",
+       "valueQuantity": {
+        "value": 98,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-temp-28-1600",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-temp-28-1600",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T16:00:00Z",
+       "valueQuantity": {
+        "value": 37.0,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-bp-28-1600",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-bp-28-1600",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T16:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 104,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 62,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-hr-28-2000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-hr-28-2000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T20:00:00Z",
+       "valueQuantity": {
+        "value": 106,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-rr-28-2000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-rr-28-2000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T20:00:00Z",
+       "valueQuantity": {
+        "value": 22,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-spo2-28-2000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-spo2-28-2000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T20:00:00Z",
+       "valueQuantity": {
+        "value": 98,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-temp-28-2000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-temp-28-2000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T20:00:00Z",
+       "valueQuantity": {
+        "value": 36.9,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-bp-28-2000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-bp-28-2000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T20:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 108,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 64,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-hr-29-0000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-hr-29-0000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T00:00:00Z",
+       "valueQuantity": {
+        "value": 102,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-rr-29-0000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-rr-29-0000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T00:00:00Z",
+       "valueQuantity": {
+        "value": 20,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-spo2-29-0000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-spo2-29-0000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T00:00:00Z",
+       "valueQuantity": {
+        "value": 97,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-temp-29-0000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-temp-29-0000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T00:00:00Z",
+       "valueQuantity": {
+        "value": 36.8,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-bp-29-0000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-bp-29-0000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T00:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 110,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 66,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-hr-29-0400",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-hr-29-0400",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T04:00:00Z",
+       "valueQuantity": {
+        "value": 98,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-rr-29-0400",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-rr-29-0400",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T04:00:00Z",
+       "valueQuantity": {
+        "value": 18,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-spo2-29-0400",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-spo2-29-0400",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T04:00:00Z",
+       "valueQuantity": {
+        "value": 98,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-temp-29-0400",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-temp-29-0400",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T04:00:00Z",
+       "valueQuantity": {
+        "value": 36.8,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-bp-29-0400",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-bp-29-0400",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T04:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 112,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 68,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-hr-29-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-hr-29-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T08:00:00Z",
+       "valueQuantity": {
+        "value": 94,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-rr-29-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-rr-29-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T08:00:00Z",
+       "valueQuantity": {
+        "value": 18,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-spo2-29-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-spo2-29-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T08:00:00Z",
+       "valueQuantity": {
+        "value": 98,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-temp-29-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-temp-29-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T08:00:00Z",
+       "valueQuantity": {
+        "value": 36.7,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-bp-29-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-bp-29-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T08:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 114,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 70,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-glucose-28-0815",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-glucose-28-0815",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Glucose"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:15:00Z",
+       "valueQuantity": {
+        "value": 486,
+        "unit": "mg/dL"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 70,
+          "unit": "mg/dL"
+         },
+         "high": {
+          "value": 180,
+          "unit": "mg/dL"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-glucose-29-0700",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-glucose-29-0700",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Glucose"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T07:00:00Z",
+       "valueQuantity": {
+        "value": 212,
+        "unit": "mg/dL"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 70,
+          "unit": "mg/dL"
+         },
+         "high": {
+          "value": 180,
+          "unit": "mg/dL"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-bicarb-28-0815",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-bicarb-28-0815",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Bicarbonate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:15:00Z",
+       "valueQuantity": {
+        "value": 9,
+        "unit": "mmol/L"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 22,
+          "unit": "mmol/L"
+         },
+         "high": {
+          "value": 29,
+          "unit": "mmol/L"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-bicarb-29-0700",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-bicarb-29-0700",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Bicarbonate"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T07:00:00Z",
+       "valueQuantity": {
+        "value": 16,
+        "unit": "mmol/L"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 22,
+          "unit": "mmol/L"
+         },
+         "high": {
+          "value": 29,
+          "unit": "mmol/L"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-k-28-0815",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-k-28-0815",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Potassium"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:15:00Z",
+       "valueQuantity": {
+        "value": 5.4,
+        "unit": "mmol/L"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 3.5,
+          "unit": "mmol/L"
+         },
+         "high": {
+          "value": 5.0,
+          "unit": "mmol/L"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-k-29-0700",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-k-29-0700",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Potassium"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T07:00:00Z",
+       "valueQuantity": {
+        "value": 3.4,
+        "unit": "mmol/L"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 3.5,
+          "unit": "mmol/L"
+         },
+         "high": {
+          "value": 5.0,
+          "unit": "mmol/L"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-creat-29-0700",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "nh-creat-29-0700",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Creatinine"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "effectiveDateTime": "2026-12-29T07:00:00Z",
+       "valueQuantity": {
+        "value": 1.0,
+        "unit": "mg/dL"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 0.6,
+          "unit": "mg/dL"
+         },
+         "high": {
+          "value": 1.1,
+          "unit": "mg/dL"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:nh-note-1",
+      "resource": {
+       "resourceType": "DocumentReference",
+       "id": "nh-note-1",
+       "status": "current",
+       "type": {
+        "text": "Night team note"
+       },
+       "subject": {
+        "reference": "Patient/nh-patient"
+       },
+       "date": "2026-12-29T07:20:00Z",
+       "description": "No vomiting since midnight. Drank water and ate toast at 06:30. Says she missed three days of insulin. Bloods every four hours, next at 11:00. Diabetes nurse will visit today."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "george-lindqvist",
+   "bundle": {
+    "resourceType": "Bundle",
+    "type": "collection",
+    "timestamp": "2026-12-29T08:00:00Z",
+    "entry": [
+     {
+      "fullUrl": "urn:curie:gl-patient",
+      "resource": {
+       "resourceType": "Patient",
+       "id": "gl-patient",
+       "name": [
+        {
+         "given": [
+          "George"
+         ],
+         "family": "Lindqvist"
+        }
+       ],
+       "identifier": [
+        {
+         "system": "urn:curie:synthetic",
+         "value": "SYN-20476"
+        }
+       ],
+       "gender": "male",
+       "birthDate": "1944-02-17"
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-stay",
+      "resource": {
+       "resourceType": "Encounter",
+       "id": "gl-stay",
+       "status": "in-progress",
+       "class": {
+        "code": "IMP"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "period": {
+        "start": "2026-12-27"
+       },
+       "location": [
+        {
+         "location": {
+          "display": "Bed 6A"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-problem-1",
+      "resource": {
+       "resourceType": "Condition",
+       "id": "gl-problem-1",
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "code": {
+        "text": "Acute kidney injury"
+       }
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-problem-2",
+      "resource": {
+       "resourceType": "Condition",
+       "id": "gl-problem-2",
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "code": {
+        "text": "Chronic obstructive pulmonary disease"
+       }
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-problem-3",
+      "resource": {
+       "resourceType": "Condition",
+       "id": "gl-problem-3",
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "code": {
+        "text": "High blood pressure"
+       }
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-med-1",
+      "resource": {
+       "resourceType": "MedicationRequest",
+       "id": "gl-med-1",
+       "status": "active",
+       "intent": "order",
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "authoredOn": "2026-12-27",
+       "medicationCodeableConcept": {
+        "text": "Salbutamol"
+       },
+       "dosageInstruction": [
+        {
+         "text": "2.5 mg by nebuliser, four times daily"
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-med-2",
+      "resource": {
+       "resourceType": "MedicationRequest",
+       "id": "gl-med-2",
+       "status": "active",
+       "intent": "order",
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "authoredOn": "2026-12-27",
+       "medicationCodeableConcept": {
+        "text": "Prednisolone"
+       },
+       "dosageInstruction": [
+        {
+         "text": "30 mg by mouth, daily"
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-med-3",
+      "resource": {
+       "resourceType": "MedicationRequest",
+       "id": "gl-med-3",
+       "status": "active",
+       "intent": "order",
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "authoredOn": "2026-12-27",
+       "medicationCodeableConcept": {
+        "text": "Heparin"
+       },
+       "dosageInstruction": [
+        {
+         "text": "5000 units under the skin, twice daily"
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-hr-28-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-hr-28-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:00:00Z",
+       "valueQuantity": {
+        "value": 86,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-rr-28-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-rr-28-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:00:00Z",
+       "valueQuantity": {
+        "value": 22,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-spo2-28-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-spo2-28-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:00:00Z",
+       "valueQuantity": {
+        "value": 90,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-temp-28-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-temp-28-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:00:00Z",
+       "valueQuantity": {
+        "value": 36.6,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-bp-28-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-bp-28-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T08:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 94,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 56,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-hr-28-1200",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-hr-28-1200",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T12:00:00Z",
+       "valueQuantity": {
+        "value": 84,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-rr-28-1200",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-rr-28-1200",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T12:00:00Z",
+       "valueQuantity": {
+        "value": 22,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-spo2-28-1200",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-spo2-28-1200",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T12:00:00Z",
+       "valueQuantity": {
+        "value": 91,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-temp-28-1200",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-temp-28-1200",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T12:00:00Z",
+       "valueQuantity": {
+        "value": 36.7,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-bp-28-1200",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-bp-28-1200",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T12:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 98,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 58,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-hr-28-1600",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-hr-28-1600",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T16:00:00Z",
+       "valueQuantity": {
+        "value": 88,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-rr-28-1600",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-rr-28-1600",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T16:00:00Z",
+       "valueQuantity": {
+        "value": 23,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-spo2-28-1600",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-spo2-28-1600",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T16:00:00Z",
+       "valueQuantity": {
+        "value": 90,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-temp-28-1600",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-temp-28-1600",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T16:00:00Z",
+       "valueQuantity": {
+        "value": 36.9,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-bp-28-1600",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-bp-28-1600",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T16:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 102,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 60,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-hr-28-2000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-hr-28-2000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T20:00:00Z",
+       "valueQuantity": {
+        "value": 85,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-rr-28-2000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-rr-28-2000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T20:00:00Z",
+       "valueQuantity": {
+        "value": 22,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-spo2-28-2000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-spo2-28-2000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T20:00:00Z",
+       "valueQuantity": {
+        "value": 89,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-temp-28-2000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-temp-28-2000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T20:00:00Z",
+       "valueQuantity": {
+        "value": 36.8,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-bp-28-2000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-bp-28-2000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-28T20:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 106,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 62,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-hr-29-0000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-hr-29-0000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T00:00:00Z",
+       "valueQuantity": {
+        "value": 82,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-rr-29-0000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-rr-29-0000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T00:00:00Z",
+       "valueQuantity": {
+        "value": 21,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-spo2-29-0000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-spo2-29-0000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T00:00:00Z",
+       "valueQuantity": {
+        "value": 91,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-temp-29-0000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-temp-29-0000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T00:00:00Z",
+       "valueQuantity": {
+        "value": 36.7,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-bp-29-0000",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-bp-29-0000",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T00:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 110,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 64,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-hr-29-0400",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-hr-29-0400",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T04:00:00Z",
+       "valueQuantity": {
+        "value": 80,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-rr-29-0400",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-rr-29-0400",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T04:00:00Z",
+       "valueQuantity": {
+        "value": 22,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-spo2-29-0400",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-spo2-29-0400",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T04:00:00Z",
+       "valueQuantity": {
+        "value": 90,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-temp-29-0400",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-temp-29-0400",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T04:00:00Z",
+       "valueQuantity": {
+        "value": 36.6,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-bp-29-0400",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-bp-29-0400",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T04:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 114,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 66,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-hr-29-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-hr-29-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8867-4"
+         }
+        ],
+        "text": "Heart rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T08:00:00Z",
+       "valueQuantity": {
+        "value": 82,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 60,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 100,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-rr-29-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-rr-29-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "9279-1"
+         }
+        ],
+        "text": "Respiratory rate"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T08:00:00Z",
+       "valueQuantity": {
+        "value": 22,
+        "unit": "/min"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 12,
+          "unit": "/min"
+         },
+         "high": {
+          "value": 20,
+          "unit": "/min"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-spo2-29-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-spo2-29-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "59408-5"
+         }
+        ],
+        "text": "SpO2"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T08:00:00Z",
+       "valueQuantity": {
+        "value": 91,
+        "unit": "%"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 94,
+          "unit": "%"
+         },
+         "high": {
+          "value": 100,
+          "unit": "%"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-temp-29-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-temp-29-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "8310-5"
+         }
+        ],
+        "text": "Temperature"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T08:00:00Z",
+       "valueQuantity": {
+        "value": 36.6,
+        "unit": "°C"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 36,
+          "unit": "°C"
+         },
+         "high": {
+          "value": 37.9,
+          "unit": "°C"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-bp-29-0800",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-bp-29-0800",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "vital-signs"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "coding": [
+         {
+          "system": "http://loinc.org",
+          "code": "85354-9"
+         }
+        ],
+        "text": "Blood pressure"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T08:00:00Z",
+       "component": [
+        {
+         "code": {
+          "text": "Systolic"
+         },
+         "valueQuantity": {
+          "value": 118,
+          "unit": "mmHg"
+         },
+         "referenceRange": [
+          {
+           "low": {
+            "value": 100,
+            "unit": "mmHg"
+           },
+           "high": {
+            "value": 140,
+            "unit": "mmHg"
+           }
+          }
+         ]
+        },
+        {
+         "code": {
+          "text": "Diastolic"
+         },
+         "valueQuantity": {
+          "value": 68,
+          "unit": "mmHg"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-creat-27-0900",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-creat-27-0900",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Creatinine"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-27T09:00:00Z",
+       "valueQuantity": {
+        "value": 2.9,
+        "unit": "mg/dL"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 0.7,
+          "unit": "mg/dL"
+         },
+         "high": {
+          "value": 1.3,
+          "unit": "mg/dL"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-creat-29-0630",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-creat-29-0630",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Creatinine"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T06:30:00Z",
+       "valueQuantity": {
+        "value": 2.1,
+        "unit": "mg/dL"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 0.7,
+          "unit": "mg/dL"
+         },
+         "high": {
+          "value": 1.3,
+          "unit": "mg/dL"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-k-27-0900",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-k-27-0900",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Potassium"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-27T09:00:00Z",
+       "valueQuantity": {
+        "value": 5.9,
+        "unit": "mmol/L"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 3.5,
+          "unit": "mmol/L"
+         },
+         "high": {
+          "value": 5.0,
+          "unit": "mmol/L"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-k-29-0630",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-k-29-0630",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Potassium"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T06:30:00Z",
+       "valueQuantity": {
+        "value": 5.2,
+        "unit": "mmol/L"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 3.5,
+          "unit": "mmol/L"
+         },
+         "high": {
+          "value": 5.0,
+          "unit": "mmol/L"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-na-29-0630",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-na-29-0630",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Sodium"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T06:30:00Z",
+       "valueQuantity": {
+        "value": 139,
+        "unit": "mmol/L"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 135,
+          "unit": "mmol/L"
+         },
+         "high": {
+          "value": 145,
+          "unit": "mmol/L"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-hgb-29-0630",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-hgb-29-0630",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "Hemoglobin"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T06:30:00Z",
+       "valueQuantity": {
+        "value": 14.1,
+        "unit": "g/dL"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 13.5,
+          "unit": "g/dL"
+         },
+         "high": {
+          "value": 17.5,
+          "unit": "g/dL"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-wbc-29-0630",
+      "resource": {
+       "resourceType": "Observation",
+       "id": "gl-wbc-29-0630",
+       "status": "final",
+       "category": [
+        {
+         "coding": [
+          {
+           "code": "laboratory"
+          }
+         ]
+        }
+       ],
+       "code": {
+        "text": "White cells"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "effectiveDateTime": "2026-12-29T06:30:00Z",
+       "valueQuantity": {
+        "value": 7.6,
+        "unit": "×10⁹/L"
+       },
+       "referenceRange": [
+        {
+         "low": {
+          "value": 4.0,
+          "unit": "×10⁹/L"
+         },
+         "high": {
+          "value": 11.0,
+          "unit": "×10⁹/L"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "fullUrl": "urn:curie:gl-note-1",
+      "resource": {
+       "resourceType": "DocumentReference",
+       "id": "gl-note-1",
+       "status": "current",
+       "type": {
+        "text": "Night team note"
+       },
+       "subject": {
+        "reference": "Patient/gl-patient"
+       },
+       "date": "2026-12-29T06:50:00Z",
+       "description": "Passed 310 mL of urine overnight, more than the night before. Still short of breath walking to the bathroom. Ramipril was stopped on admission. Needs a repeat potassium at noon. Kidney team to see him this morning."
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

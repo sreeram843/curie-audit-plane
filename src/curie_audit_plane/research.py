@@ -162,6 +162,7 @@ def research_export(result: TransactionResult) -> dict[str, Any]:
             "chain_ok": result.verification.chain_ok,
             "merkle_ok": result.verification.merkle_ok,
             "signature_ok": result.verification.signature_ok,
+            "checks": {name: check.value for name, check in result.verification.checks.items()},
             "key_id": result.verification.key_id,
         },
     }

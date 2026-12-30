@@ -16,6 +16,8 @@ class Role(StrEnum):
     REVIEWER = "reviewer"
     INVESTIGATOR = "investigator"
     ADMIN = "admin"
+    # The public web app's server. It speaks for visitors who have no login.
+    CHAT = "chat"
 
 
 GLOBAL_ACCESS_SCOPE = "access-scope:global"
@@ -23,6 +25,7 @@ GLOBAL_ACCESS_SCOPE = "access-scope:global"
 
 PERMISSIONS: dict[str, frozenset[Role]] = {
     "run": frozenset({Role.REVIEWER, Role.INVESTIGATOR, Role.ADMIN}),
+    "ingest": frozenset({Role.REVIEWER, Role.ADMIN}),
     "read": frozenset({Role.REVIEWER, Role.INVESTIGATOR, Role.ADMIN}),
     "review": frozenset({Role.REVIEWER, Role.ADMIN}),
     "verify": frozenset({Role.INVESTIGATOR, Role.ADMIN}),
@@ -31,6 +34,7 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
     "research_export": frozenset({Role.INVESTIGATOR, Role.ADMIN}),
     "content": frozenset({Role.ADMIN}),
     "output": frozenset({Role.REVIEWER, Role.ADMIN}),
+    "chat": frozenset({Role.CHAT}),
 }
 
 
@@ -69,7 +73,11 @@ def has_permission(role: Role, permission: str) -> bool:
 
 def write_generated_local_tokens(env_path: Path) -> dict[str, str]:
     token = secrets.token_hex(32)
-    assigned = {"CAP_ADMIN_TOKEN": token, "VITE_CAP_AUTH_TOKEN": token}
+    assigned = {
+        "CAP_ADMIN_TOKEN": token,
+        "VITE_CAP_AUTH_TOKEN": token,
+        "CAP_CHAT_TOKEN": secrets.token_hex(32),
+    }
     lines = env_path.read_text().splitlines() if env_path.exists() else []
     seen: set[str] = set()
     output: list[str] = []
@@ -98,6 +106,8 @@ def auth_from_settings(cfg: Settings | None = None) -> AuthConfig:
         accounts[cfg.investigator_token] = Role.INVESTIGATOR
     if cfg.admin_token:
         accounts[cfg.admin_token] = Role.ADMIN
+    if cfg.chat_token:
+        accounts[cfg.chat_token] = Role.CHAT
     return AuthConfig(accounts=accounts)
 
 

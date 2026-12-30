@@ -12,8 +12,41 @@ COMMENT_CATEGORIES = frozenset(
         "policy_override",
     }
 )
-ALLOWED_PURPOSES = frozenset({"synthetic-encounter-summary"})
-ALLOWED_PROMPT_VERSIONS = frozenset({"clinical-summary.v1", "clinical-summary.v2"})
+ALLOWED_PURPOSES = frozenset(
+    {
+        "synthetic-encounter-summary",
+        "encounter-question",
+        "chart-question",
+        "chart-summary",
+        "vitals-review",
+        "medication-check",
+        "handoff-note",
+        "alert-narrative",
+        "episode-narrative",
+        "nurse-page-gate",
+        "stewardship-classification",
+        "uncertainty-context",
+        "fhir-classification",
+        "fhir-draft",
+        "fhir-plausibility-judge",
+        "fhir-fidelity-review",
+    }
+)
+ALLOWED_PROMPT_VERSIONS = frozenset(
+    {
+        "clinical-summary.v1",
+        "clinical-summary.v2",
+        "encounter-question.v1",
+        "chart-question.v1",
+        "chart-question.v3",
+        "chart-summary.v1",
+        "chart-summary.v4",
+        "vitals-review.v1",
+        "medication-check.v1",
+        "handoff-note.v1",
+        "handoff-note.v2",
+    }
+)
 ALLOWED_OVERRIDE_POLICIES = frozenset({"override.v1"})
 MAX_VERSION_LEN = 64
 _OPAQUE_SALT = b"curie-audit-plane-opaque-v1"

@@ -21,6 +21,14 @@ class ProtectedContentStore:
         (self.root / f"{digest}.media_type").write_text(media_type, encoding="utf-8")
         return f"sha256:{digest}"
 
+    def delete(self, ref: str) -> None:
+        """Remove stored text on purpose. Callers check that no live record needs it."""
+        if not CONTENT_REF_PATTERN.fullmatch(ref):
+            raise ValueError("malformed content reference")
+        digest = ref.removeprefix("sha256:")
+        (self.root / digest).unlink(missing_ok=True)
+        (self.root / f"{digest}.media_type").unlink(missing_ok=True)
+
     def get(self, ref: str) -> bytes:
         if not CONTENT_REF_PATTERN.fullmatch(ref):
             raise ValueError("malformed content reference")

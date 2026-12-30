@@ -4,6 +4,7 @@ from curie_audit_plane.pipeline import Pipeline, PipelineServices
 from curie_audit_plane.store.audit import AuditStore
 from curie_audit_plane.store.content import ProtectedContentStore
 from curie_audit_plane.views import CAPTION, sankey_view
+from tests.helpers import make_event
 
 
 def test_sankey_counts_recorded_artifacts_and_declares_noncausal_metric(tmp_path):
@@ -41,3 +42,13 @@ def test_sankey_counts_recorded_artifacts_and_declares_noncausal_metric(tmp_path
     assert edge["event_ids"][0] == transform_ids[-1]
     assert all(item["event_ids"] for item in view["edges"] if item["value"])
     pipeline.services.audit.close()
+
+
+def test_unreadable_guardrail_result_counts_as_error():
+    from curie_audit_plane.views import worst_guardrail
+
+    events = [
+        make_event(event_type="guardrail.completed", payload_metadata={"result": "PASS"}),
+        make_event(event_type="guardrail.completed", payload_metadata={"result": "altered"}),
+    ]
+    assert worst_guardrail(events).result == "ERROR"

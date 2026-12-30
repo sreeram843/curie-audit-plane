@@ -15,6 +15,7 @@ export default defineConfig({
     proxy: {
       "/transactions": "http://127.0.0.1:8080",
       "/content": "http://127.0.0.1:8080",
+      "/encounters": "http://127.0.0.1:8080",
     },
   },
   test: {

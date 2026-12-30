@@ -104,6 +104,7 @@ const detail = {
     event_count: 1,
     missing_event_count: 1,
     failed_event_count: 0,
+    worst_guardrail: { rule_id: "phi_scan.v1", result: "WARN", message: "Identifier pattern", result_count: 1, check_count: 8 },
   },
   verification: {
     status: "INCOMPLETE",
@@ -116,6 +117,13 @@ const detail = {
     missing_events: ["human.action_recorded"],
     hash_failures: [],
     reason: "required events missing",
+    checks: {
+      chain: "VERIFIED",
+      merkle: "NOT_RUN",
+      signature: "NOT_RUN",
+      content_refs: "VERIFIED",
+      required_events: "INCOMPLETE",
+    },
   },
   output: {
     summary: "Office visit.",
@@ -146,6 +154,7 @@ describe("audit console", () => {
         return [{ transaction_id: "tx-1", purpose: "synthetic-encounter-summary", subject_ref: "Patient/TEST-00001", status: "WAITING_FOR_REVIEW" }];
       }
       if (path === "/transactions/run") return detail;
+      if (path === "/encounters") return { enabled: false, encounters: [] };
       if (path === "/transactions/tx-1") return detail;
       if (path === "/transactions/tx-1/events") {
         return {
@@ -408,5 +417,167 @@ describe("audit console", () => {
     fireEvent.keyDown(chart, { key: "ArrowDown" });
     fireEvent.keyDown(chart, { key: "Escape" });
     expect(screen.getByRole("button", { name: "guardrail.completed" })).toBeTruthy();
+  });
+
+  function override(path: string, value: unknown) {
+    const previous = mockedApi.getMockImplementation();
+    mockedApi.mockImplementation(async (requested: string, init?: RequestInit) => {
+      if (requested === path) {
+        if (value instanceof Error) throw value;
+        return value;
+      }
+      return previous!(requested, init);
+    });
+  }
+
+  function reviewBodies() {
+    return mockedApi.mock.calls
+      .filter(([path]) => path === "/transactions/tx-1/review")
+      .map(([, init]) => JSON.parse(String(init?.body)));
+  }
+
+  async function openTransaction() {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: /Patient\/TEST-00001/ }));
+    await screen.findByText("Office visit.");
+  }
+
+  function dimension(key: string) {
+    return screen.getByText(key, { selector: ".dim-key" }).nextElementSibling?.textContent;
+  }
+
+  const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+
+  it("shows the server's worst guardrail even when the last check passed", async () => {
+    await openTransaction();
+    const tile = screen.getByText("Guardrails", { selector: ".tile-label" }).parentElement!;
+    expect(tile.textContent).toContain("Warn");
+    expect(tile.textContent).toContain("1 of 8 checks");
+    expect(tile.textContent).toContain("Identifier pattern");
+  });
+
+  it("shows checks that did not run as not run", async () => {
+    await openTransaction();
+    expect(dimension("chain")).toBe("Verified");
+    expect(dimension("merkle")).toBe("Not run");
+    expect(dimension("signature")).toBe("Not run");
+  });
+
+  it("submits what the reviewer wrote, not a placeholder", async () => {
+    await openTransaction();
+    fireEvent.change(screen.getByPlaceholderText("Reason for the record"), { target: { value: "One reading only" } });
+    fireEvent.click(button("MODIFY"));
+    expect(reviewBodies()).toHaveLength(0);
+    const submit = button("Submit modification");
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Finding 1"), { target: { value: "BP high, single reading" } });
+    fireEvent.click(button("Add finding"));
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Finding 2"), { target: { value: "No repeat reading" } });
+    expect(screen.getByText("No evidence linked to finding 2.")).toBeTruthy();
+    fireEvent.click(submit);
+    await waitFor(() => expect(reviewBodies()).toHaveLength(1));
+    expect(reviewBodies()[0]).toEqual({
+      action: "MODIFY",
+      comment: "One reading only",
+      modified_output: {
+        ...detail.output,
+        findings: [
+          { text: "BP high, single reading", evidence_refs: ["htn-bp-target.v1"] },
+          { text: "No repeat reading", evidence_refs: [] },
+        ],
+      },
+    });
+  });
+
+  it("cannot modify an output the reviewer is not allowed to see", async () => {
+    override("/transactions/tx-1/output", new Error("insufficient role"));
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: /Patient\/TEST-00001/ }));
+    await screen.findByText(/requires separately authorized output access/);
+    expect(button("MODIFY").disabled).toBe(true);
+    expect(button("REJECT").disabled).toBe(false);
+  });
+
+  it("requires an override policy to accept a blocked output", async () => {
+    override("/transactions/tx-1", { ...detail, overview: { ...detail.overview, status: "BLOCKED" } });
+    await openTransaction();
+    expect(button("ACCEPT").disabled).toBe(true);
+    expect(button("REJECT").disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText("Override policy"), { target: { value: "override.v1" } });
+    fireEvent.click(button("ACCEPT"));
+    await waitFor(() => expect(reviewBodies()).toHaveLength(1));
+    expect(reviewBodies()[0].override_policy_version).toBe("override.v1");
+  });
+
+  it("does not send an override policy with a rejection", async () => {
+    override("/transactions/tx-1", { ...detail, overview: { ...detail.overview, status: "BLOCKED" } });
+    await openTransaction();
+    fireEvent.change(screen.getByLabelText("Override policy"), { target: { value: "override.v1" } });
+    fireEvent.click(button("REJECT"));
+    await waitFor(() => expect(reviewBodies()).toHaveLength(1));
+    expect(reviewBodies()[0].override_policy_version).toBeUndefined();
+  });
+
+  it("offers no sign-off on a chat record that needs no review", async () => {
+    const started = { ...event, event_type: "transaction.started", payload_metadata: { human_review: "NOT_REQUIRED" } };
+    override("/transactions/tx-1/events", { events: [started], hash_statuses: {} });
+    await openTransaction();
+    expect(await screen.findByText("Not reviewed by a person")).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Reason for the record")).toBeNull();
+  });
+
+  it("reloads the record when someone else decided first", async () => {
+    await openTransaction();
+    override("/transactions/tx-1/review", new Error("transaction already has a human disposition (REJECT)"));
+    override("/transactions/tx-1", { ...detail, overview: { ...detail.overview, human_action: "REJECT", status: "COMPLETED" } });
+    fireEvent.click(button("ACCEPT"));
+    expect((await screen.findByRole("alert")).textContent).toContain("already has a human disposition (REJECT)");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "ACCEPT" })).toBeNull());
+  });
+
+  it("explains withheld replay output instead of showing it as empty", async () => {
+    override("/transactions/tx-1/replay", {
+      result: "EXACT_MATCH",
+      original_digest: "aa",
+      replay_digest: "aa",
+      reasons: [],
+      original_output: null,
+      modified_output: null,
+      replay_output: null,
+      output_withheld: true,
+    });
+    await openTransaction();
+    fireEvent.click(button("Replay"));
+    expect(await screen.findByText(/You can see the replay result but not the output text/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Original output" })).toBeNull();
+  });
+
+  it("does not carry a verification or replay result over to another transaction", async () => {
+    const second = {
+      ...detail,
+      overview: { ...detail.overview, transaction_id: "tx-2", subject_ref: "Patient/TEST-00002" },
+    };
+    override("/transactions", [
+      { transaction_id: "tx-1", purpose: "p", subject_ref: "Patient/TEST-00001", status: "COMPLETED" },
+      { transaction_id: "tx-2", purpose: "p", subject_ref: "Patient/TEST-00002", status: "WAITING_FOR_REVIEW" },
+    ]);
+    override("/transactions/tx-2", second);
+    override("/transactions/tx-2/events", { events: [event] });
+    override("/transactions/tx-2/output", { output: detail.output });
+    override("/transactions/tx-2/sankey", { caption: "", nodes: [], edges: [], tabular_fallback: [] });
+    override("/transactions/tx-1/verify", {
+      ...detail.verification,
+      status: "VERIFIED",
+      checks: { chain: "VERIFIED", merkle: "VERIFIED", signature: "VERIFIED", content_refs: "VERIFIED", required_events: "VERIFIED" },
+    });
+    await openTransaction();
+    fireEvent.click(button("Verify integrity"));
+    await waitFor(() => expect(dimension("merkle")).toBe("Verified"));
+    fireEvent.click(button("Replay"));
+    await screen.findByRole("heading", { name: "Original output" });
+    fireEvent.click(screen.getByRole("button", { name: /Patient\/TEST-00002/ }));
+    await waitFor(() => expect(dimension("merkle")).toBe("Not run"));
+    expect(screen.queryByRole("heading", { name: "Original output" })).toBeNull();
   });
 });

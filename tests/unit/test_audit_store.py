@@ -60,3 +60,25 @@ def test_audit_store_context_manager_closes(tmp_path):
         assert reopened.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] == 1
     finally:
         reopened.close()
+
+
+def test_unit_of_work_commits_together_or_not_at_all(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite")
+    store.create_transaction("tx-1", "synthetic-encounter-summary", "tok_1")
+    with pytest.raises(RuntimeError), store.unit_of_work():
+        store.append_event(make_event(transaction_id="tx-1"))
+        with store.unit_of_work():
+            store.set_status("tx-1", TransactionStatus.COMPLETED)
+        raise RuntimeError("late failure")
+    assert store.list_events("tx-1") == []
+    assert store.get_transaction("tx-1")["status"] == "STARTED"
+
+
+def test_a_failed_write_does_not_block_later_writes(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite")
+    store.append_event(make_event(transaction_id="tx-1"))
+    with pytest.raises(sqlite3.IntegrityError):
+        store.append_event(make_event(transaction_id="tx-1"))
+    with store.unit_of_work():
+        store.append_event(make_event(transaction_id="tx-1", event_id="evt-2", sequence_number=1))
+    assert len(store.list_events("tx-1")) == 2

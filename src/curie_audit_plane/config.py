@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -16,13 +18,42 @@ class Settings(BaseSettings):
     llm_model: str = "medgemma-4b-it-mlx"
     llm_api_key: str = ""
     llm_timeout_seconds: float = 120
+    # Optional separate model for the chart chat, which only ever holds invented patients.
+    # The one setting that may name a hosted service; everything else stays on a local model.
+    chat_llm_base_url: str = ""
+    chat_llm_model: str = ""
+    chat_llm_api_key: str = ""
+    mimic_demo_dir: Path | None = None
     admin_token: str = ""
     reviewer_token: str = ""
     investigator_token: str = ""
+    # Turns on the public chat routes. Empty keeps them off.
+    chat_token: str = ""
+
+    def for_chat(self) -> Settings:
+        """These settings with the chat's own model, when one is set."""
+        if not self.chat_llm_base_url:
+            return self
+        return self.model_copy(
+            update={
+                "llm_provider": "openai_compatible",
+                "llm_base_url": self.chat_llm_base_url,
+                "llm_model": self.chat_llm_model,
+                "llm_api_key": self.chat_llm_api_key,
+            }
+        )
 
     @property
     def audit_db_path(self) -> Path:
         return self.data_dir / "audit.sqlite"
+
+    @property
+    def chat_db_path(self) -> Path:
+        return self.data_dir / "chat.sqlite"
+
+    @property
+    def model_weights_path(self) -> Path:
+        return self.data_dir / "model-weights.json"
 
     @property
     def protected_dir(self) -> Path:

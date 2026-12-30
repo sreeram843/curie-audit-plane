@@ -10,15 +10,25 @@ from curie_audit_plane.adapters.completion import Completer, CompletionRequest, 
 from curie_audit_plane.adapters.openai_compatible import complete_openai_compatible
 from curie_audit_plane.adapters.retrieval import lookup_tool, retrieve_evidence
 from curie_audit_plane.config import settings
-from curie_audit_plane.fhir.context import apply_transformations, build_context
+from curie_audit_plane.fhir.context import (
+    RESOURCE_ORDER,
+    ContextManifest,
+    apply_transformations,
+    bind_question,
+    build_context,
+    context_records,
+)
 from curie_audit_plane.fhir.loader import build_input_manifest, iter_resources, load_bundle
+from curie_audit_plane.fhir.mimic_demo import EncounterSelection
 from curie_audit_plane.guardrails.engine import evaluate_guardrails
+from curie_audit_plane.ingest import ExternalCall, ExternalTransaction
 from curie_audit_plane.integrity.canonical import canonicalize
 from curie_audit_plane.integrity.hashing import GENESIS_HASH, hash_event, sha256_hex
 from curie_audit_plane.integrity.merkle import merkle_proof, merkle_root
 from curie_audit_plane.integrity.signing import sign_hex
 from curie_audit_plane.integrity.verifier import verify_transaction
 from curie_audit_plane.models.enums import (
+    HUMAN_REVIEW_NOT_REQUIRED,
     TERMINAL_HUMAN_ACTIONS,
     EventStatus,
     EventType,
@@ -44,10 +54,38 @@ from curie_audit_plane.privacy import (
 from curie_audit_plane.replay import classify_replay_outputs, finalize_replay_result
 from curie_audit_plane.store.audit import AuditStore
 from curie_audit_plane.store.content import ProtectedContentStore
+from curie_audit_plane.views import worst_guardrail
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIXTURE = REPO_ROOT / "fixtures/fhir/synthetic-encounter-bundle.json"
+FIXTURE_SOURCE = "curie-fhir-fixture"
 DEFAULT_CORPUS = REPO_ROOT / "fixtures/corpus/clinical-knowledge.v1.json"
+
+
+REVIEWABLE_STATUSES = frozenset(
+    {TransactionStatus.WAITING_FOR_REVIEW.value, TransactionStatus.BLOCKED.value}
+)
+
+
+class DispositionConflictError(ValueError):
+    """The transaction is not open for a decision, usually because one is already recorded."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        recorded_action: str | None = None,
+        recorded_at: datetime | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.recorded_action = recorded_action
+        self.recorded_at = recorded_at
+
+
+class ExternalReplayError(ValueError):
+    pass
 
 
 @dataclass
@@ -87,6 +125,7 @@ class _RunContext:
     sequence: int = 0
     previous_hash: str = GENESIS_HASH
     events: list[AuditEventRecord] = field(default_factory=list)
+    actor_service: str = "curie-audit-plane"
 
 
 @dataclass
@@ -122,11 +161,28 @@ class Pipeline:
     def __exit__(self, *args: object) -> None:
         self.close()
 
-    def _assemble_clinical_inputs(self, bundle: dict[str, object]) -> ClinicalAssembly:
-        manifest = build_input_manifest(bundle, self.services.content)
-        transforms = apply_transformations(bundle, self.services.content)
-        context = build_context(bundle, self.services.content)
-        evidence = retrieve_evidence(bundle, self.corpus_path, self.services.content)
+    def _assemble_clinical_inputs(
+        self,
+        bundle: dict[str, object],
+        question: str | None = None,
+        source_system: str = FIXTURE_SOURCE,
+        resource_types: tuple[str, ...] = tuple(RESOURCE_ORDER),
+        retrieval: bool = True,
+        chart_scope: str | None = None,
+    ) -> ClinicalAssembly:
+        manifest = build_input_manifest(bundle, self.services.content, source_system)
+        transforms = apply_transformations(bundle, self.services.content, resource_types)
+        if question is None:
+            context = build_context(bundle, self.services.content)
+        else:
+            bound = bind_question(
+                bundle, question, self.services.content, resource_types, chart_scope
+            )
+            transforms.append(bound)
+            context = ContextManifest(content_ref=bound.output_ref, digest=bound.output_digest)
+        evidence = (
+            retrieve_evidence(bundle, self.corpus_path, self.services.content) if retrieval else []
+        )
         tool = None
         if evidence and evidence[0].chunk_id:
             tool = lookup_tool(evidence[0].chunk_id, self.corpus_path, self.services.content)
@@ -143,25 +199,31 @@ class Pipeline:
         assembly: ClinicalAssembly,
         prompt_version: str,
         model_id: str,
+        *,
+        unreviewed: bool = False,
     ) -> tuple[object, object]:
         context_payload = json.loads(
             self.services.content.get(assembly.context.content_ref).decode("utf-8")
         )
-        completion = self.completer(
-            self._completion_request(
-                assembly.context.digest,
-                context_payload,
-                assembly.evidence,
-                prompt_version,
-                model_id,
-            )
+        request = self._completion_request(
+            assembly.context.digest,
+            context_payload,
+            assembly.evidence,
+            prompt_version,
+            model_id,
         )
+        completion = self.completer(request)
         guardrails = evaluate_guardrails(
             completion.output,
             input_manifest=assembly.manifest,
             context_ref=assembly.context.content_ref,
             context_digest=assembly.context.digest,
             evidence=assembly.evidence,
+            records={str(item["id"]): str(item["text"]) for item in context_records(context_payload)}
+            if isinstance(context_payload, dict)
+            else None,
+            block_treatment_advice=unreviewed,
+            check_chart_claims=unreviewed,
         )
         return completion, guardrails
 
@@ -231,18 +293,31 @@ class Pipeline:
         override_policy_version: str | None = None,
         prompt_version: str = "clinical-summary.v1",
         model_id: str = "curie-stub-summary",
+        selection: EncounterSelection | None = None,
+        question: str | None = None,
+        human_review: bool = True,
+        transaction_id: str | None = None,
     ) -> TransactionResult:
+        """Run and record one transaction.
+
+        With human_review=False the record says so at its start, treatment advice is
+        blocked, and the record is sealed right after the guardrails.
+        """
+        if (selection is None) != (question is None):
+            raise ValueError("a question needs a selected encounter, and the reverse")
+        if not human_review and human_action is not None:
+            raise ValueError("a record without human review cannot carry a human decision")
         if human_action is not None and human_action not in TERMINAL_HUMAN_ACTIONS:
             raise ValueError("PENDING is a review state, not a terminal human disposition")
         purpose = sanitize_purpose(purpose)
         prompt_version = sanitize_prompt_version(prompt_version)
         override_policy_version = sanitize_override_policy_version(override_policy_version)
-        transaction_id = str(uuid4())
+        transaction_id = transaction_id or str(uuid4())
         started_at = datetime.now(UTC)
         ctx = _RunContext(transaction_id=transaction_id)
         subject_ref = opaque_identifier("Patient/UNKNOWN")
         try:
-            bundle = load_bundle(self.fixture_path)
+            bundle = selection.bundle if selection else load_bundle(self.fixture_path)
             patient = next(
                 (
                     resource
@@ -272,6 +347,9 @@ class Pipeline:
                 override_policy_version=override_policy_version,
                 prompt_version=prompt_version,
                 model_id=model_id,
+                selection=selection,
+                question=question,
+                human_review=human_review,
             )
         except Exception as exc:
             try:
@@ -298,9 +376,26 @@ class Pipeline:
         override_policy_version: str | None,
         prompt_version: str,
         model_id: str,
+        selection: EncounterSelection | None = None,
+        question: str | None = None,
+        human_review: bool = True,
     ) -> TransactionResult:
         transaction_id = ctx.transaction_id
-        assembly = self._assemble_clinical_inputs(bundle)
+        source_system = selection.source_system if selection else FIXTURE_SOURCE
+        selection_counts = (
+            {"available_counts": selection.available, "included_counts": selection.included}
+            if selection
+            else {}
+        )
+        retrieval = selection.retrieval if selection else True
+        assembly = self._assemble_clinical_inputs(
+            bundle,
+            question,
+            source_system,
+            (selection.resource_types if selection else None) or tuple(RESOURCE_ORDER),
+            retrieval,
+            selection.chart_scope if selection else None,
+        )
         manifest = assembly.manifest
         transforms = assembly.transforms
         context = assembly.context
@@ -327,7 +422,8 @@ class Pipeline:
                 "purpose": purpose,
                 "subject_ref": subject_ref,
                 "identity_ref": identity_ref,
-                "source_system": "curie-fhir-fixture",
+                "source_system": source_system,
+                **({} if human_review else {"human_review": HUMAN_REVIEW_NOT_REQUIRED}),
             },
         )
         self.services.audit.set_status(transaction_id, TransactionStatus.RUNNING)
@@ -342,7 +438,7 @@ class Pipeline:
                     {"resource_type": item.resource_type, "resource_id": opaque_identifier(item.resource_id)}
                     for item in manifest
                 ],
-                "source_system": "curie-fhir-fixture",
+                "source_system": source_system,
             },
             canonicalize([item.model_dump(mode="json") for item in manifest]),
         )
@@ -367,22 +463,23 @@ class Pipeline:
         self._emit(
             ctx,
             EventType.CONTEXT_MANIFEST_CREATED,
-            {"serialization": context.serialization, "source": "curie-fhir-fixture"},
+            {"serialization": context.serialization, "source": source_system, **selection_counts},
             payload_ref=context.content_ref,
             payload_digest=context.digest,
         )
 
-        self._emit(
-            ctx,
-            EventType.RETRIEVAL_COMPLETED,
-            {
-                "corpus_id": "clinical-knowledge",
-                "corpus_version": "clinical-knowledge.v1",
-                "count": len(evidence),
-                "chunk_ids": [item.chunk_id for item in evidence],
-            },
-            canonicalize([item.model_dump(mode="json") for item in evidence]),
-        )
+        if retrieval:
+            self._emit(
+                ctx,
+                EventType.RETRIEVAL_COMPLETED,
+                {
+                    "corpus_id": "clinical-knowledge",
+                    "corpus_version": "clinical-knowledge.v1",
+                    "count": len(evidence),
+                    "chunk_ids": [item.chunk_id for item in evidence],
+                },
+                canonicalize([item.model_dump(mode="json") for item in evidence]),
+            )
 
         if assembly.tool is not None:
             tool = assembly.tool
@@ -407,9 +504,17 @@ class Pipeline:
             )
 
         completion, guardrails = self._complete_clinical_handoff(
-            assembly, prompt_version, model_id
+            assembly, prompt_version, model_id, unreviewed=not human_review
         )
         guardrails = list(guardrails)
+        manifest_times = (
+            {}
+            if human_review
+            else {
+                "requested_at": completion.manifest.requested_at.isoformat(),
+                "responded_at": completion.manifest.responded_at.isoformat(),
+            }
+        )
         self._emit(
             ctx,
             EventType.MODEL_REQUESTED,
@@ -423,6 +528,9 @@ class Pipeline:
                 "tool_policy": completion.manifest.tool_policy,
                 "runtime": completion.manifest.runtime,
                 "request_digest": completion.request_digest,
+                **manifest_times,
+                **({"requested_model": completion.manifest.requested_model} if completion.manifest.requested_model else {}),
+                **({"model_details": completion.manifest.details} if completion.manifest.details else {}),
             },
         )
         output_bytes = canonicalize(completion.output.model_dump(mode="json"))
@@ -435,6 +543,7 @@ class Pipeline:
                 "status": "ok",
                 "token_usage": completion.token_usage,
                 "response_digest": completion.response_digest,
+                **({"reply": completion.manifest.reply} if completion.manifest.reply else {}),
             },
             payload_ref=output_ref,
             payload_digest=output_digest,
@@ -487,23 +596,34 @@ class Pipeline:
             return self._fail_transaction(
                 ctx, purpose, subject_ref, started_at, ValueError("guardrail error")
             )
+        if not human_review:
+            with self.services.audit.unit_of_work():
+                return self._seal_unreviewed(
+                    ctx,
+                    blocked=blocked,
+                    started_at=started_at,
+                    purpose=purpose,
+                    subject_ref=subject_ref,
+                    output=completion.output,
+                )
         if human_action is not None:
-            return self._complete_review(
-                ctx,
-                output_ref=output_ref,
-                output_digest=output_digest,
-                human_action=human_action,
-                actor=actor,
-                role=role,
-                comment=comment,
-                modified_output=modified_output,
-                override_policy_version=override_policy_version,
-                blocked=blocked,
-                started_at=started_at,
-                purpose=purpose,
-                subject_ref=subject_ref,
-                output=completion.output,
-            )
+            with self.services.audit.unit_of_work():
+                return self._complete_review(
+                    ctx,
+                    output_ref=output_ref,
+                    output_digest=output_digest,
+                    human_action=human_action,
+                    actor=actor,
+                    role=role,
+                    comment=comment,
+                    modified_output=modified_output,
+                    override_policy_version=override_policy_version,
+                    blocked=blocked,
+                    started_at=started_at,
+                    purpose=purpose,
+                    subject_ref=subject_ref,
+                    output=completion.output,
+                )
         verification = self._verify(ctx.events, None, ctx.transaction_id)
         return self._result(
             ctx,
@@ -516,6 +636,206 @@ class Pipeline:
             verification=verification,
             batch=None,
             output=completion.output,
+        )
+
+    def _external_request_metadata(self, call: ExternalCall | None) -> dict[str, object]:
+        if call is None:
+            return {}
+        meta: dict[str, object] = {
+            "sent_at": call.sent_at.isoformat() if call.sent_at else None,
+            "system_prompt_sha256": call.system_prompt_sha256,
+        }
+        if call.request_body is not None:
+            body = canonicalize(call.request_body)
+            meta["request_body_ref"] = self.services.content.put(body, "application/json")
+            meta["request_body_digest"] = self.services.content.digest_of(body)
+        return meta
+
+    def _external_response_metadata(self, call: ExternalCall | None) -> dict[str, object]:
+        if call is None:
+            return {}
+        meta: dict[str, object] = {
+            "finished_at": call.finished_at.isoformat() if call.finished_at else None,
+            "latency_ms": call.latency_ms,
+            "http_status": call.http_status,
+            "finish_reason": call.finish_reason,
+            "response_model": call.response_model,
+            "response_id": call.response_id,
+            "system_fingerprint": call.system_fingerprint,
+            "reasoning_present": call.reasoning_present,
+        }
+        if call.raw_output is not None:
+            raw = call.raw_output.encode()
+            meta["raw_output_ref"] = self.services.content.put(raw, "text/plain")
+            meta["raw_output_digest"] = self.services.content.digest_of(raw)
+        return meta
+
+    def ingest_external_transaction(self, envelope: ExternalTransaction) -> TransactionResult:
+        """Seal an LLM transaction that an external producer already executed.
+
+        Ends in WAITING_FOR_REVIEW (or BLOCKED / FAILED from its guardrails);
+        the producer's human disposition arrives later via record_human_action.
+        """
+        purpose = sanitize_purpose(envelope.workflow)
+        subject_ref = opaque_identifier(envelope.subject)
+        transaction_id = str(uuid4())
+        started_at = datetime.now(UTC)
+        ctx = _RunContext(transaction_id=transaction_id, actor_service=envelope.source_system)
+        self.services.audit.create_transaction(transaction_id, purpose, subject_ref)
+
+        identity = {
+            "subject_raw": envelope.subject,
+            "subject_opaque": subject_ref,
+            "correlation_raw": envelope.correlation_id,
+            "resources": [
+                {
+                    "resource_type": item.resource_type,
+                    "raw": item.resource_id,
+                    "opaque": opaque_identifier(item.resource_id),
+                }
+                for item in envelope.inputs
+            ],
+        }
+        identity_ref = self.services.content.put(canonicalize(identity), "application/json")
+        self._emit(
+            ctx,
+            EventType.TRANSACTION_STARTED,
+            {
+                "purpose": purpose,
+                "subject_ref": subject_ref,
+                "identity_ref": identity_ref,
+                "source_system": envelope.source_system,
+                "correlation_ref": opaque_identifier(envelope.correlation_id),
+                "external": True,
+            },
+        )
+        self.services.audit.set_status(transaction_id, TransactionStatus.RUNNING)
+
+        resources = [
+            {"resource_type": r["resource_type"], "resource_id": r["opaque"]}
+            for r in identity["resources"]
+        ]
+        self._emit(
+            ctx,
+            EventType.INPUT_MANIFEST_CREATED,
+            {
+                "item_count": len(resources),
+                "resource_ids": [r["resource_id"] for r in resources],
+                "resources": resources,
+                "source_system": envelope.source_system,
+            },
+            canonicalize(resources),
+        )
+
+        context_bytes = canonicalize(envelope.model_context)
+        context_ref = self.services.content.put(context_bytes, "application/json")
+        context_digest = self.services.content.digest_of(context_bytes)
+        self._emit(
+            ctx,
+            EventType.TRANSFORMATION_APPLIED,
+            {
+                "operation_id": f"{envelope.workflow}.context",
+                "operation_name": "external-context-assembly",
+                "code_version": envelope.source_system,
+                "parameters_digest": None,
+                "input_refs": [r["resource_id"] for r in resources],
+                "output_ref": context_ref,
+                "output_digest": context_digest,
+            },
+            payload_ref=context_ref,
+            payload_digest=context_digest,
+        )
+        self._emit(
+            ctx,
+            EventType.CONTEXT_MANIFEST_CREATED,
+            {"serialization": "canonical-json", "source": envelope.source_system},
+            payload_ref=context_ref,
+            payload_digest=context_digest,
+        )
+
+        model = envelope.model
+        self._emit(
+            ctx,
+            EventType.MODEL_REQUESTED,
+            {
+                "model_id": model.model_id,
+                "provider_id": model.provider_id,
+                "endpoint": model.endpoint,
+                "model_version": model.model_version,
+                "prompt_version": model.prompt_version,
+                "decoding_params": model.decoding_params,
+                "tool_policy": {"tools": []},
+                "runtime": model.runtime,
+                "request_digest": context_digest,
+                **self._external_request_metadata(envelope.call),
+            },
+        )
+        output_bytes = canonicalize(envelope.output.model_dump(mode="json"))
+        output_ref = self.services.content.put(output_bytes, "application/json")
+        output_digest = self.services.content.digest_of(output_bytes)
+        self._emit(
+            ctx,
+            EventType.MODEL_RESPONDED,
+            {
+                "status": envelope.model_status,
+                "token_usage": envelope.token_usage,
+                "response_digest": output_digest,
+                **self._external_response_metadata(envelope.call),
+            },
+            payload_ref=output_ref,
+            payload_digest=output_digest,
+            status=EventStatus.FAILED if envelope.model_status == "error" else EventStatus.RECORDED,
+        )
+        self._emit(
+            ctx,
+            EventType.STRUCTURED_OUTPUT_VALIDATED,
+            {
+                "schema_version": "1.0.0",
+                "finding_count": len(envelope.output.findings),
+                "evidence_count": len(envelope.output.evidence_references),
+            },
+            payload_ref=output_ref,
+            payload_digest=output_digest,
+        )
+        for item in envelope.guardrails:
+            self._emit(
+                ctx,
+                EventType.GUARDRAIL_COMPLETED,
+                {
+                    "rule_id": item.rule_id,
+                    "rule_version": item.rule_version,
+                    "scope": envelope.workflow,
+                    "result": item.result.value,
+                    "severity": item.severity,
+                    "override_required": item.result == GuardrailStatus.BLOCK,
+                    "message": item.message,
+                    "input_ref": output_ref,
+                    "digest": output_digest,
+                },
+            )
+
+        results = {item.result for item in envelope.guardrails}
+        if GuardrailStatus.ERROR in results or envelope.model_status == "error":
+            return self._fail_transaction(
+                ctx, purpose, subject_ref, started_at, ValueError("external model error")
+            )
+        status = (
+            TransactionStatus.BLOCKED
+            if GuardrailStatus.BLOCK in results
+            else TransactionStatus.WAITING_FOR_REVIEW
+        )
+        self.services.audit.set_status(transaction_id, status)
+        return self._result(
+            ctx,
+            status=status,
+            human_status=HumanActionStatus.PENDING,
+            started_at=started_at,
+            ended_at=None,
+            purpose=purpose,
+            subject_ref=subject_ref,
+            verification=self._verify(ctx.events, None, transaction_id),
+            batch=None,
+            output=envelope.output,
         )
 
     def record_human_action(
@@ -532,45 +852,80 @@ class Pipeline:
         if action not in TERMINAL_HUMAN_ACTIONS:
             raise ValueError("PENDING is a review state, not a terminal human disposition")
         override_policy_version = sanitize_override_policy_version(override_policy_version)
-        events = self.services.audit.list_events(transaction_id)
-        if not events:
-            raise KeyError(transaction_id)
-        if any(event.event_type == EventType.HUMAN_ACTION_RECORDED for event in events):
-            raise ValueError("transaction already has a human disposition")
-        output_event = next(
-            event for event in events if event.event_type == EventType.STRUCTURED_OUTPUT_VALIDATED
+        with self.services.audit.unit_of_work():
+            events = self.services.audit.list_events(transaction_id)
+            if not events:
+                raise KeyError(transaction_id)
+            decided = next(
+                (event for event in events if event.event_type == EventType.HUMAN_ACTION_RECORDED), None
+            )
+            if decided is not None:
+                raise DispositionConflictError(
+                    "already_reviewed",
+                    "transaction already has a human disposition",
+                    recorded_action=str(decided.payload_metadata.get("action")),
+                    recorded_at=decided.occurred_at,
+                )
+            if events[0].payload_metadata.get("human_review") == HUMAN_REVIEW_NOT_REQUIRED:
+                raise DispositionConflictError(
+                    "not_awaiting_review", "transaction was recorded without human review"
+                )
+            row = self.services.audit.get_transaction(transaction_id)
+            if row["status"] not in REVIEWABLE_STATUSES:
+                raise DispositionConflictError(
+                    "not_awaiting_review", f"transaction is {row['status']}, not awaiting review"
+                )
+            output_event = next(
+                event for event in events if event.event_type == EventType.STRUCTURED_OUTPUT_VALIDATED
+            )
+            blocked = any(
+                event.event_type == EventType.GUARDRAIL_COMPLETED
+                and event.payload_metadata.get("result") == GuardrailStatus.BLOCK.value
+                for event in events
+            )
+            ctx = _RunContext(
+                transaction_id=transaction_id,
+                sequence=len(events),
+                previous_hash=events[-1].event_hash,
+                events=list(events),
+            )
+            output = StructuredRationale.model_validate_json(
+                self.services.content.get(output_event.payload_ref or "")
+            )
+            return self._complete_review(
+                ctx,
+                output_ref=output_event.payload_ref or "",
+                output_digest=output_event.payload_digest or "",
+                human_action=action,
+                actor=actor,
+                role=role,
+                comment=comment,
+                modified_output=modified_output,
+                override_policy_version=override_policy_version,
+                blocked=blocked,
+                started_at=datetime.fromisoformat(row["created_at"] or datetime.now(UTC).isoformat()),
+                purpose=row["purpose"] or "synthetic-encounter-summary",
+                subject_ref=row["subject_ref"] or opaque_identifier("Patient/UNKNOWN"),
+                output=output,
+            )
+
+    def load_question(self, transaction_id: str) -> tuple[str, list[dict[str, object]]] | None:
+        """The bound question and its records, or None for a transaction without one."""
+        context = self.load_question_context(transaction_id)
+        return None if context is None else (str(context["question"]), context_records(context))
+
+    def load_question_context(self, transaction_id: str) -> dict[str, object] | None:
+        event = next(
+            (
+                item
+                for item in self.services.audit.list_events(transaction_id)
+                if item.event_type == EventType.CONTEXT_MANIFEST_CREATED
+            ),
+            None,
         )
-        blocked = any(
-            event.event_type == EventType.GUARDRAIL_COMPLETED
-            and event.payload_metadata.get("result") == GuardrailStatus.BLOCK.value
-            for event in events
-        )
-        row = self.services.audit.get_transaction(transaction_id)
-        ctx = _RunContext(
-            transaction_id=transaction_id,
-            sequence=len(events),
-            previous_hash=events[-1].event_hash,
-            events=list(events),
-        )
-        output = StructuredRationale.model_validate_json(
-            self.services.content.get(output_event.payload_ref or "")
-        )
-        return self._complete_review(
-            ctx,
-            output_ref=output_event.payload_ref or "",
-            output_digest=output_event.payload_digest or "",
-            human_action=action,
-            actor=actor,
-            role=role,
-            comment=comment,
-            modified_output=modified_output,
-            override_policy_version=override_policy_version,
-            blocked=blocked,
-            started_at=datetime.fromisoformat(row["created_at"] or datetime.now(UTC).isoformat()),
-            purpose=row["purpose"] or "synthetic-encounter-summary",
-            subject_ref=row["subject_ref"] or opaque_identifier("Patient/UNKNOWN"),
-            output=output,
-        )
+        if event is None or "included_counts" not in event.payload_metadata:
+            return None
+        return json.loads(self.services.content.get(event.payload_ref or ""))
 
     def load_result(self, transaction_id: str) -> TransactionResult:
         events = self.services.audit.list_events(transaction_id)
@@ -699,6 +1054,44 @@ class Pipeline:
             output=output,
         )
 
+    def _seal_unreviewed(
+        self,
+        ctx: _RunContext,
+        *,
+        blocked: bool,
+        started_at: datetime,
+        purpose: str,
+        subject_ref: str,
+        output: StructuredRationale,
+    ) -> TransactionResult:
+        ended_at = datetime.now(UTC)
+        self._emit(
+            ctx,
+            EventType.TRANSACTION_COMPLETED,
+            {"human_review": HUMAN_REVIEW_NOT_REQUIRED, "output_withheld": blocked},
+        )
+        batch = self._commit_proof(ctx)
+        verification = self._verify(ctx.events, batch, ctx.transaction_id)
+        if blocked:
+            status = TransactionStatus.BLOCKED
+        elif verification.status == VerificationStatus.VERIFIED:
+            status = TransactionStatus.COMPLETED
+        else:
+            status = TransactionStatus.INCOMPLETE
+        self.services.audit.set_status(ctx.transaction_id, status, ended_at=ended_at)
+        return self._result(
+            ctx,
+            status=status,
+            human_status=HumanActionStatus.PENDING,
+            started_at=started_at,
+            ended_at=ended_at,
+            purpose=purpose,
+            subject_ref=subject_ref,
+            verification=verification,
+            batch=batch,
+            output=output,
+        )
+
     def _commit_proof(self, ctx: _RunContext) -> IntegrityBatch:
         completed = next(
             event for event in ctx.events if event.event_type == EventType.TRANSACTION_COMPLETED
@@ -783,6 +1176,7 @@ class Pipeline:
             event_count=len(ctx.events),
             missing_event_count=len(verification.missing_events),
             failed_event_count=len(failed),
+            worst_guardrail=worst_guardrail(ctx.events),
         )
         return TransactionResult(
             transaction=TransactionState(
@@ -812,6 +1206,10 @@ class Pipeline:
         model_id: str | None = None,
     ) -> ReplayClassification:
         events = self.services.audit.list_events(transaction_id)
+        if events and events[0].payload_metadata.get("external") is True:
+            raise ExternalReplayError(
+                "external transactions were executed by their producer; replay them there"
+            )
         context_event = next(
             event for event in events if event.event_type == EventType.CONTEXT_MANIFEST_CREATED
         )
@@ -843,6 +1241,9 @@ class Pipeline:
         evidence_ids = []
         if retrieval_event:
             evidence_ids = [str(item) for item in retrieval_event.payload_metadata.get("chunk_ids") or [] if item]
+        if isinstance(context_payload, dict):
+            records = context_records(context_payload)
+            evidence_ids = sorted({str(item["id"]) for item in records if item.get("id")})
         original = StructuredRationale.model_validate_json(
             self.services.content.get(output_event.payload_ref or "")
         )
@@ -952,8 +1353,8 @@ class Pipeline:
         payload_digest: str | None = None,
     ) -> AuditEventRecord:
         with self.services.audit.locked():
-            previous = self.services.audit.list_access_events(transaction_id)
-            previous_hash = previous[-1].event_hash if previous else GENESIS_HASH
+            previous = self.services.audit.last_access_event(transaction_id)
+            previous_hash = previous.event_hash if previous else GENESIS_HASH
             metadata = {
                 "actor": actor,
                 "role": role,
@@ -967,7 +1368,7 @@ class Pipeline:
             event = AuditEventRecord(
                 event_id=str(uuid4()),
                 transaction_id=transaction_id,
-                sequence_number=len(previous),
+                sequence_number=previous.sequence_number + 1 if previous else 0,
                 event_type=event_type
                 or (EventType.EXPORT_RECORDED if action == "export" else EventType.UI_ACCESS_RECORDED),
                 actor_service="audit-console",
@@ -1024,13 +1425,12 @@ class Pipeline:
         prompt_version: str,
         model_id: str,
     ) -> CompletionRequest:
-        evidence_ids = [item.evidence_id for item in evidence]
-        if isinstance(context_payload, list):
-            evidence_ids.extend(
-                str(resource.get("id"))
-                for resource in context_payload
-                if isinstance(resource, dict) and resource.get("id")
-            )
+        # A question may cite only records whose content the model received.
+        asked = isinstance(context_payload, dict)
+        evidence_ids = [] if asked else [item.evidence_id for item in evidence]
+        evidence_ids.extend(
+            str(resource["id"]) for resource in context_records(context_payload) if resource.get("id")
+        )
         return CompletionRequest(
             context_digest=context_digest,
             context=context_payload,
@@ -1093,7 +1493,7 @@ class Pipeline:
             transaction_id=ctx.transaction_id,
             sequence_number=ctx.sequence,
             event_type=event_type,
-            actor_service="curie-audit-plane",
+            actor_service=ctx.actor_service,
             occurred_at=datetime.now(UTC),
             status=status,
             payload_ref=payload_ref,
