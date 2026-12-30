@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run on the Mac mini, from a copy of this repository. Installs the chart chat backend as a service that starts
 # at login and restarts if it stops. It listens on this computer only until "tunnel" is run.
-#   install.sh show FOLDER   print the service file, change nothing
+#   install.sh show FOLDER   print the service file, change nothing (show-tunnel: the tunnel's)
 #   install.sh install       set up FOLDER (default ~/curie-chat) and start the service
 #   install.sh tunnel        PUBLIC: put the backend on the internet through ngrok, and keep it there
 #   install.sh close-tunnel  take it off the internet
@@ -35,8 +35,8 @@ $(for argument in "$@"; do printf '    <string>%s</string>\n' "$argument"; done)
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>10</integer>
-  <key>StandardOutPath</key><string>$folder/chat.log</string>
-  <key>StandardErrorPath</key><string>$folder/chat.log</string>
+  <key>StandardOutPath</key><string>$folder/$log</string>
+  <key>StandardErrorPath</key><string>$folder/$log</string>
 </dict>
 </plist>
 PLIST_END
@@ -52,6 +52,9 @@ stop() {
 case "${1:-}" in
   show)
     chat_file
+    ;;
+  show-tunnel)
+    tunnel_file
     ;;
   install)
     python="$(command -v python3.12 || command -v python3.11 || true)"

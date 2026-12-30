@@ -68,6 +68,6 @@ MedGemma, same questions: 19 of 31 right, 2 incomplete, 10 wrong. Only 3 of the 
 ## Decisions already made by the owner
 
 - No login, invented patients only, no human approval in the chat, audit storage on the Mac mini.
-- Later hosting on Vercel. **Publishing needs a separate go-ahead.** The pieces are built and tried on one computer: `docs/deploy.md`.
+- Hosted on Vercel. Online since 2026-12-29 with the owner's go-ahead: `docs/deploy.md`.
 - Prompt versions that have been recorded are never edited. Add a new version, so old records replay.
 - Browser checks go through IronBee DevTools (`.cursor/rules/ironbee-devtools-use.mdc`).

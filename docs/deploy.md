@@ -1,6 +1,8 @@
 # Hosting the chart chat
 
-**Nothing here has been put online. Publishing needs the owner's go-ahead for each step marked PUBLIC.**
+**Online since 2026-12-29 with the owner's go-ahead: https://curie-chart-chat.vercel.app, MedGemma only.** Any new step
+marked PUBLIC still needs their go-ahead. To take it down, run `install.sh close-tunnel` on the Mac mini (stops the chat) and
+turn on Vercel's login protection for all deployments (hides the site).
 
 ```
 visitor -> website on Vercel -> /api go-between on Vercel -> tunnel -> chat-only backend on the Mac mini -> model

@@ -111,3 +111,8 @@ def test_the_mac_mini_service_starts_itself_and_holds_no_secret(tmp_path):
     assert service["ProgramArguments"][1:] == ["serve-chat", "--port", "8096"]
     assert service["WorkingDirectory"] == str(folder)
     assert "EnvironmentVariables" not in service
+    shown = subprocess.run(["bash", str(INSTALL), "show-tunnel", str(folder)], capture_output=True, check=True)
+    tunnel = plistlib.loads(shown.stdout)
+    assert tunnel["ProgramArguments"][1:3] == ["http", "127.0.0.1:8096"]
+    assert "--inspect=false" in tunnel["ProgramArguments"]
+    assert tunnel["StandardOutPath"] == f"{folder}/tunnel.log" != service["StandardOutPath"]
