@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://127.0.0.1:1234/v1"
     llm_model: str = "medgemma-4b-it-mlx"
     llm_api_key: str = ""
+    # What the chart chat calls the local model.
+    llm_label: str = "Local Mac mini"
     llm_timeout_seconds: float = 120
     # Optional separate model for the chart chat, which only ever holds invented patients.
     # The one setting that may name a hosted service; everything else stays on a local model.

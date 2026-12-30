@@ -136,6 +136,6 @@ To put a fingerprint of a local model's files in each audit record, run this aga
 curie-audit-plane fingerprint-model MODEL_ID /path/to/model/folder --host HOST
 ```
 
-To answer the chat with DeepSeek instead, set `CAP_CHAT_LLM_BASE_URL=https://api.deepseek.com`, `CAP_CHAT_LLM_MODEL=deepseek-flash` and `CAP_CHAT_LLM_API_KEY` in `.env`, then restart the API. Only the chat uses it, and the page tells visitors.
+To answer the chat with DeepSeek instead, set `CAP_CHAT_LLM_BASE_URL=https://api.deepseek.com`, `CAP_CHAT_LLM_MODEL=deepseek-flash` and `CAP_CHAT_LLM_API_KEY` in `.env`, then restart the API. Only the chat uses it, and the page tells visitors. If a local model is set too, the chat shows a switch between them; `CAP_LLM_LABEL` sets the local one's name (default "Local Mac mini").
 
 API requests require a bearer token from `.env` (`CAP_ADMIN_TOKEN`, or a role-specific `CAP_REVIEWER_TOKEN` / `CAP_INVESTIGATOR_TOKEN`). Copy `.env.example` to `.env` and run `curie-audit-plane setup` so tokens are generated locally; do not put tokens in source, `.env.example`, or localStorage. The console sends `VITE_CAP_AUTH_TOKEN` from the environment. The API will not start in an authenticated mode until at least one role token is set. Restart the API and Vite console after setup.

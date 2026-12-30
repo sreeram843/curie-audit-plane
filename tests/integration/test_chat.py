@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from curie_audit_plane.adapters.completion import complete_stub
 from curie_audit_plane.api.app import create_app
 from curie_audit_plane.auth import AuthConfig, Role
-from curie_audit_plane.chat import ChatLimits, ChatService
+from curie_audit_plane.chat import ChatLimits, ChatModel, ChatService
 from curie_audit_plane.integrity.signing import generate_keypair
 from curie_audit_plane.models.manifests import Finding
 from curie_audit_plane.pipeline import Pipeline, PipelineServices
@@ -87,8 +87,10 @@ def make(tmp_path):
         env.chat.close()
 
 
-def ask(client, question=QUESTION, patient="elena-marsh", kind="question"):
+def ask(client, question=QUESTION, patient="elena-marsh", kind="question", model=None):
     body = {"patient_id": patient, "kind": kind}
+    if model is not None:
+        body["model"] = model
     if question is not None:
         body["question"] = question
     return client.post("/chat/turns", json=body)
@@ -330,7 +332,7 @@ def test_questions_wait_in_line_and_can_be_stopped(make):
 def test_model_down_records_nothing(make):
     env = make(available=lambda: False)
     client = env.visitor()
-    assert client.get("/chat/status").json()["available"] is False
+    assert client.get("/chat/status").json()["models"][0]["available"] is False
     refused = ask(client)
     assert refused.status_code == 503 and refused.json()["detail"]["code"] == "model_unavailable"
     assert env.pipeline.services.audit.list_transactions() == []
@@ -485,13 +487,95 @@ def test_the_medication_check_is_gone_but_old_records_still_open(make):
     assert client.get("/chat/turns").json()["turns"][0]["title"] == "Check medications"
 
 
-def test_the_status_names_an_outside_model_service(make):
-    assert make().visitor().get("/chat/status").json()["outside_service"] is None
+@pytest.fixture
+def two(make):
+    """A chat with a hosted model first and a local one second."""
+    hosted, local = Model(summary="From outside."), Model(summary="From the Mac mini.")
+    up = {"hosted": True, "local": True}
+    env = make(hosted)
+    env.chat.close()
+    env.local, env.up = local, up
+    services = env.pipeline.services
+    env.chat = ChatService(
+        env.pipeline,
+        env.db,
+        clock=lambda: env.now,
+        limits=ChatLimits(max_waiting=2),
+        models=[
+            ChatModel("hosted", "DeepSeek", env.pipeline, lambda: up["hosted"], outside_service="DeepSeek"),
+            ChatModel("local", "Local Mac mini", Pipeline(services, completer=local), lambda: up["local"]),
+        ],
+    )
+    env.app = create_app(env.pipeline, auth=AuthConfig(accounts=TOKENS), chat=env.chat)
+    yield env
+    local.gate.set()
 
 
-def test_the_status_names_deepseek_when_it_answers(make):
-    status = make(outside_service="DeepSeek").visitor().get("/chat/status").json()
-    assert status["outside_service"] == "DeepSeek"
+def test_the_status_lists_each_model_and_where_questions_go(two):
+    two.up["local"] = False
+    assert two.visitor().get("/chat/status").json()["models"] == [
+        {"id": "hosted", "name": "DeepSeek", "outside_service": "DeepSeek", "available": True},
+        {"id": "local", "name": "Local Mac mini", "outside_service": None, "available": False},
+    ]
+
+
+def test_each_question_goes_only_to_the_model_it_names(two):
+    client = two.visitor()
+    first, second, default = asked(client, model="local"), asked(client, model="hosted"), asked(client)
+    assert [turn["output"]["summary"] for turn in (first, second, default)] == [
+        "From the Mac mini.", "From outside.", "From outside.",
+    ]
+    assert [turn["model"] for turn in (first, second, default)] == ["Local Mac mini", "DeepSeek", "DeepSeek"]
+    assert len(two.local.requests) == 1 and len(two.model.requests) == 2
+    assert client.get(f"/chat/turns/{first['id']}/audit").json()["verification"]["status"] == "VERIFIED"
+
+
+def test_a_question_is_never_moved_to_another_model(two):
+    two.up["local"] = False
+    refused = ask(two.visitor(), model="local")
+    detail = refused.json()["detail"]
+    assert refused.status_code == 503 and detail["code"] == "model_unavailable"
+    assert "Local Mac mini" in detail["message"]
+    assert two.model.requests == [] and two.pipeline.services.audit.list_transactions() == []
+    assert asked(two.visitor(), model="hosted")["state"] == "DONE"
+
+
+def test_a_local_failure_is_not_sent_outside(two):
+    two.local.error = TimeoutError("gone")
+    assert asked(two.visitor(), model="local")["state"] == "FAILED"
+    assert two.model.requests == []
+
+
+def test_an_unknown_model_is_refused(two):
+    refused = ask(two.visitor(), model="gpt")
+    assert refused.status_code == 422 and refused.json()["detail"]["code"] == "unknown_model"
+    assert ask(two.visitor(), model="x" * 65).status_code == 422
+
+
+def test_a_stuck_model_does_not_hold_up_the_other(two):
+    client = two.visitor()
+    two.local.gate.clear()
+    ids = [ask(client, model="local").json()["id"] for _ in range(3)]
+    assert ask(client, model="local").json()["detail"]["code"] == "busy"
+    assert client.get(f"/chat/turns/{ids[2]}").json()["position"] == 2
+    assert asked(client, model="hosted")["state"] == "DONE"
+    two.local.gate.set()
+    assert [finish(client, one)["state"] for one in ids] == ["DONE"] * 3
+
+
+def test_a_chat_file_from_before_the_switch_still_opens(tmp_path, make):
+    env = make()
+    turn = asked(env.visitor())
+    env.chat.close()
+    db = sqlite3.connect(env.db)
+    db.execute("ALTER TABLE turns DROP COLUMN model")
+    db.commit()
+    db.close()
+    env.chat = ChatService(env.pipeline, env.db, available=lambda: True)
+    with env.chat._lock:
+        visitor = env.chat._db.execute("SELECT visitor FROM turns").fetchone()[0]
+    opened = env.chat.turn(visitor, turn["id"])
+    assert opened["state"] == "DONE" and opened["model"] is None
 
 
 def test_the_audit_shows_what_is_known_about_the_model(make):

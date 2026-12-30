@@ -3,6 +3,7 @@ import json
 import httpx
 import pytest
 
+from curie_audit_plane import cli
 from curie_audit_plane.adapters import factory
 from curie_audit_plane.adapters.completion import CompletionRequest
 from curie_audit_plane.adapters.openai_compatible import (
@@ -111,3 +112,30 @@ def test_a_hosted_chat_model_is_unavailable_without_a_key(monkeypatch):
     cfg = cfg.model_copy(update={"chat_llm_api_key": "k"})
     assert factory.model_available(cfg.for_chat(), allow_hosted=True) is True
     assert calls[0][0] == f"{DEEPSEEK}/models" and calls[0][1]["headers"] == {"Authorization": "Bearer k"}
+
+
+def test_the_chat_offers_deepseek_and_the_local_model():
+    cfg = _settings(chat_llm_base_url=DEEPSEEK, chat_llm_model="deepseek-flash", chat_llm_api_key="k")
+    assert [(m.id, m.name, m.outside_service) for m in cli.chat_models(None, cfg)] == [
+        ("hosted", "DeepSeek", "DeepSeek"), ("local", "Local Mac mini", None),
+    ]
+    named = cfg.model_copy(update={"llm_label": "MedGemma"})
+    assert cli.chat_models(None, named)[1].name == "MedGemma"
+
+
+def test_the_chat_offers_one_model_when_only_one_is_set_up():
+    assert [m.id for m in cli.chat_models(None, _settings())] == ["local"]
+    stub = Settings(_env_file=None, chat_llm_base_url=DEEPSEEK, chat_llm_model="deepseek-flash", chat_llm_api_key="k")
+    assert [m.id for m in cli.chat_models(None, stub)] == ["hosted"]
+
+
+def test_the_local_choice_can_never_reach_an_outside_address(monkeypatch):
+    monkeypatch.setattr(factory.httpx, "get", lambda *a, **k: pytest.fail("called an outside service"))
+    cfg = _settings(
+        llm_base_url=DEEPSEEK, llm_api_key="k",
+        chat_llm_base_url=DEEPSEEK, chat_llm_model="deepseek-flash", chat_llm_api_key="k",
+    )
+    local = cli.chat_models(None, cfg)[-1]
+    assert local.id == "local"
+    with pytest.raises(ValueError):
+        local.available()

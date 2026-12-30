@@ -21,6 +21,7 @@ class TurnRequest(BaseModel):
     patient_id: str = Field(min_length=1, max_length=64)
     kind: Literal["question", "summary", "vitals", "handoff"]
     question: str | None = Field(default=None, min_length=1, max_length=500)
+    model: str | None = Field(default=None, min_length=1, max_length=64)
 
     @model_validator(mode="after")
     def _question_only_for_questions(self) -> TurnRequest:
@@ -67,7 +68,7 @@ def chat_router(chat: ChatService, authorize: Callable[..., Any]) -> APIRouter:
                 samesite="strict",
                 secure=request.headers.get("x-forwarded-proto", request.url.scheme) == "https",
             )
-        return {"id": _call(chat.ask, visitor, body.patient_id, body.kind, body.question)}
+        return {"id": _call(chat.ask, visitor, body.patient_id, body.kind, body.question, body.model)}
 
     @router.get("/turns")
     def turns(visitor: Visitor) -> dict[str, object]:

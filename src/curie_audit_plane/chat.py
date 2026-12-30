@@ -10,7 +10,7 @@ import hashlib
 import re
 import sqlite3
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -113,6 +113,17 @@ class ChatLimits:
     max_waiting: int = 5
 
 
+@dataclass(frozen=True)
+class ChatModel:
+    """One model a visitor can choose. Questions never move between models by themselves."""
+
+    id: str
+    name: str
+    pipeline: Pipeline
+    available: Callable[[], bool]
+    outside_service: str | None = None
+
+
 class ChatRefused(Exception):
     def __init__(
         self, status: int, code: str, message: str, retry_at: datetime | None = None
@@ -142,23 +153,27 @@ class ChatService:
         pipeline: Pipeline,
         db_path: Path,
         *,
-        available: Callable[[], bool],
+        models: Sequence[ChatModel] = (),
+        available: Callable[[], bool] = lambda: False,
         limits: ChatLimits | None = None,
         patients: SyntheticPatients | None = None,
-        outside_service: str | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.pipeline = pipeline
         self.limits = limits or ChatLimits()
         self.patients = patients or SyntheticPatients()
-        self.outside_service = outside_service
         self._now = clock
-        self._probe = available
-        self._probed: tuple[float, bool] | None = None
+        # The first is used when a question names none.
+        chosen = models or [ChatModel("local", "Local model", pipeline, available)]
+        self.models = {model.id: model for model in chosen}
+        self._probed: dict[str, tuple[float, bool]] = {}
         self._lock = threading.RLock()
         # Question text lives here only until the pipeline stores it as protected content.
         self._waiting_text: dict[str, str] = {}
-        self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="chat-model")
+        # One line per model, so a stuck one does not hold up the others.
+        self._workers = {
+            key: ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"chat-{key}") for key in self.models
+        }
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(db_path, check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row
@@ -175,39 +190,57 @@ class ChatService:
                 created_at TEXT NOT NULL,
                 expires_at TEXT,
                 text_deleted INTEGER NOT NULL DEFAULT 0,
-                altered INTEGER NOT NULL DEFAULT 0
+                altered INTEGER NOT NULL DEFAULT 0,
+                model TEXT
             )
             """
         )
+        if "model" not in {row["name"] for row in self._db.execute("PRAGMA table_info(turns)")}:
+            self._db.execute("ALTER TABLE turns ADD COLUMN model TEXT")
         self._db.execute("CREATE INDEX IF NOT EXISTS turns_visitor ON turns(visitor, created_at)")
         # Nothing is running yet, so anything still open was cut off by a restart.
         self._db.execute("UPDATE turns SET state = 'FAILED' WHERE state IN ('QUEUED', 'RUNNING')")
 
     def close(self) -> None:
-        self._worker.shutdown(wait=True, cancel_futures=True)
+        for worker in self._workers.values():
+            worker.shutdown(wait=True, cancel_futures=True)
         with self._lock:
             self._db.close()
 
     # Asking
 
-    def available(self) -> bool:
-        if self._probed is None or monotonic() - self._probed[0] > 5:
-            self._probed = (monotonic(), self._probe())
-        return self._probed[1]
+    def available(self, model: ChatModel) -> bool:
+        seen = self._probed.get(model.id)
+        if seen is None or monotonic() - seen[0] > 5:
+            up = model.available()
+            seen = self._probed[model.id] = (monotonic(), up)
+        return seen[1]
 
     def status(self, visitor: str | None) -> dict[str, object]:
         used = self._recent(visitor) if visitor else []
         remaining = max(0, self.limits.per_visitor - len(used))
         return {
-            "available": self.available(),
-            "outside_service": self.outside_service,
+            "models": [
+                {
+                    "id": model.id,
+                    "name": model.name,
+                    "outside_service": model.outside_service,
+                    "available": self.available(model),
+                }
+                for model in self.models.values()
+            ],
             "limit": self.limits.per_visitor,
             "remaining": remaining,
             "retry_at": None if remaining else self._retry_at(used),
         }
 
-    def ask(self, visitor: str, patient_id: str, kind: str, question: str | None) -> str:
+    def ask(
+        self, visitor: str, patient_id: str, kind: str, question: str | None, model_id: str | None = None
+    ) -> str:
         workflow = WORKFLOWS[kind]
+        model = self.models.get(model_id or next(iter(self.models)))
+        if model is None:
+            raise ChatRefused(422, "unknown_model", "That model isn’t offered here.")
         if patient_id not in self.patients:
             raise ChatRefused(404, "not_found", "no such patient")
         text = question or workflow.request
@@ -216,8 +249,10 @@ class ChatService:
             raise ChatRefused(
                 422, "personal_details", f"This looks like it has {found}. Remove it to send your question."
             )
-        if not self.available():
-            raise ChatRefused(503, "model_unavailable", "The model can’t be reached right now.")
+        if not self.available(model):
+            raise ChatRefused(
+                503, "model_unavailable", f"{model.name} can’t be reached right now. Your question wasn’t sent."
+            )
         self._delete_expired_text()
         with self._lock:
             used = self._recent(visitor)
@@ -228,12 +263,14 @@ class ChatService:
                     f"You’ve asked {len(used)} questions this hour.",
                     retry_at=self._retry_at(used),
                 )
-            waiting = self._db.execute("SELECT count(*) FROM turns WHERE state = 'QUEUED'").fetchone()[0]
+            waiting = self._db.execute(
+                "SELECT count(*) FROM turns WHERE state = 'QUEUED' AND model = ?", (model.id,)
+            ).fetchone()[0]
             if len(self._recent()) >= self.limits.per_hour or waiting >= self.limits.max_waiting:
                 raise ChatRefused(503, "busy", "Too many people are asking right now. Try again soon.")
-            turn_id = self._insert(visitor, patient_id, kind, expires=True)
+            turn_id = self._insert(visitor, patient_id, kind, model, expires=True)
             self._waiting_text[turn_id] = text
-        self._worker.submit(self._run, turn_id)
+        self._workers[model.id].submit(self._run, turn_id)
         return turn_id
 
     def cancel(self, visitor: str | None, turn_id: str) -> None:
@@ -247,12 +284,15 @@ class ChatService:
     def create_samples(self) -> list[str]:
         """Record the samples every visitor can open. Replaces the earlier ones in the list."""
         created = []
+        model = next(iter(self.models.values()))
         for patient_id, kind, altered in (
             ("elena-marsh", "vitals", False),
             ("ruth-okafor", "summary", True),
         ):
             with self._lock:
-                turn_id = self._insert("pending-sample", patient_id, kind, expires=False, altered=altered)
+                turn_id = self._insert(
+                    "pending-sample", patient_id, kind, model, expires=False, altered=altered
+                )
                 self._waiting_text[turn_id] = WORKFLOWS[kind].request
             self._run(turn_id)
             if self.state_of(turn_id) != "DONE":
@@ -266,13 +306,13 @@ class ChatService:
         return created
 
     def _insert(
-        self, visitor: str, patient_id: str, kind: str, *, expires: bool, altered: bool = False
+        self, visitor: str, patient_id: str, kind: str, model: ChatModel, *, expires: bool, altered: bool = False
     ) -> str:
         turn_id = str(uuid4())
         now = self._now()
         self._db.execute(
-            "INSERT INTO turns(id, visitor, patient_id, kind, state, created_at, expires_at, altered) "
-            "VALUES (?, ?, ?, ?, 'QUEUED', ?, ?, ?)",
+            "INSERT INTO turns(id, visitor, patient_id, kind, state, created_at, expires_at, altered, model) "
+            "VALUES (?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?)",
             (
                 turn_id,
                 visitor,
@@ -281,6 +321,7 @@ class ChatService:
                 now.isoformat(),
                 (now + RETENTION).isoformat() if expires else None,
                 int(altered),
+                model.id,
             ),
         )
         return turn_id
@@ -295,7 +336,7 @@ class ChatService:
         state = "FAILED"
         try:
             workflow = WORKFLOWS[row["kind"]]
-            result = self.pipeline.run_transaction(
+            result = self.models[row["model"]].pipeline.run_transaction(
                 purpose=workflow.purpose,
                 prompt_version=workflow.prompt_version,
                 selection=self.patients.select(row["patient_id"], workflow.scope),
@@ -339,9 +380,9 @@ class ChatService:
         if row["state"] == "QUEUED":
             with self._lock:
                 body["position"] = self._db.execute(
-                    "SELECT count(*) FROM turns WHERE state = 'QUEUED' AND rowid <= "
+                    "SELECT count(*) FROM turns WHERE state = 'QUEUED' AND model = ? AND rowid <= "
                     "(SELECT rowid FROM turns WHERE id = ?)",
-                    (turn_id,),
+                    (row["model"], turn_id),
                 ).fetchone()[0]
         body["output"] = body["note"] = None
         if row["state"] in {"DONE", "BLOCKED"}:
@@ -439,8 +480,10 @@ class ChatService:
         return row
 
     def _summary(self, row: sqlite3.Row) -> dict[str, object]:
+        model = self.models.get(row["model"])
         return {
             "id": row["id"],
+            "model": model.name if model else None,
             "patient_id": row["patient_id"],
             "kind": row["kind"],
             "title": self._title(row),

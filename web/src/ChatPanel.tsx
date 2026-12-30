@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { ApiError, type Finding, type Kind, type NotePart, type Output, api } from "./api";
+import { ApiError, type Finding, type Kind, type ModelChoice, type NotePart, type Output, api } from "./api";
 import type { Cited } from "./ChartView";
 import { type Patient, cited } from "./chart";
 import { Icon, type IconName, Link, Status, localTime } from "./ui";
 
-export type Asked = { id: string; label: string };
+type Request = { kind: Kind; question?: string; label: string; model: string };
+export type Asked = Request & { id: string };
 
 const WORKFLOWS: { kind: Kind; icon: IconName; title: string; detail: string }[] = [
   { kind: "summary", icon: "doc", title: "Summarize chart", detail: "Overview, abnormal results, notes and medicines" },
@@ -176,7 +177,14 @@ function AuditStrip({ id, steps, note }: { id: string; steps?: number; note: str
 
 const ORDINALS = ["1st", "2nd", "3rd"];
 
-function Exchange({ asked, patient, onCite }: { asked: Asked; patient: Patient; onCite: (cited: Cited) => void }) {
+function Exchange({ asked, patient, other, onRetry, onCite }: {
+  asked: Asked;
+  patient: Patient;
+  /** Another model that can answer now. */
+  other?: ModelChoice;
+  onRetry: (request: Request) => void;
+  onCite: (cited: Cited) => void;
+}) {
   const client = useQueryClient();
   const turn = useQuery({
     queryKey: ["turn", asked.id],
@@ -232,7 +240,15 @@ function Exchange({ asked, patient, onCite }: { asked: Asked; patient: Patient; 
         ) : state === "FAILED" ? (
           <>
             <Status tone="warn">No answer</Status>
-            <p>The model stopped before it finished. Ask again in a moment.</p>
+            <p>{data.model ?? "The model"} stopped before it finished. Ask again in a moment{other ? ", or use the other model" : ""}.</p>
+            {other ? (
+              <>
+                <button type="button" className="btn btn-primary" onClick={() => onRetry({ kind: asked.kind, question: asked.question, label: asked.label, model: other.id })}>
+                  Ask {other.name} instead
+                </button>
+                <Outside model={other} />
+              </>
+            ) : null}
             <AuditStrip id={data.id} note="The record shows how far it got." />
           </>
         ) : data.output ? (
@@ -248,7 +264,7 @@ function Exchange({ asked, patient, onCite }: { asked: Asked; patient: Patient; 
             ) : (
               <Answer output={data.output} patient={patient} onCite={onCite} />
             )}
-            <AuditStrip id={data.id} steps={data.step_count} note="AI-generated. Not reviewed by a person." />
+            <AuditStrip id={data.id} steps={data.step_count} note={`AI-generated${data.model ? ` by ${data.model}` : ""}. Not reviewed by a person.`} />
           </>
         ) : (
           <p>This text was deleted after 7 days.</p>
@@ -258,9 +274,34 @@ function Exchange({ asked, patient, onCite }: { asked: Asked; patient: Patient; 
   );
 }
 
-export function ChatPanel({ patient, asked, onAsked, onCite, onClose }: {
+function Outside({ model }: { model: ModelChoice }) {
+  return model.outside_service ? <p className="small">{model.outside_service} is an outside AI service that may keep your question.</p> : null;
+}
+
+function ModelSwitch({ models, current, onChoose }: { models: ModelChoice[]; current: ModelChoice; onChoose: (id: string) => void }) {
+  return (
+    <fieldset className="model-switch">
+      <legend>Answered by</legend>
+      <div>
+        {models.map((model) => (
+          <label key={model.id}>
+            <input type="radio" name="chat-model" checked={model.id === current.id} onChange={() => onChoose(model.id)} />
+            <span>
+              {model.name}
+              {model.available ? null : <small>Unavailable</small>}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function ChatPanel({ patient, asked, chosen, onChoose, onAsked, onCite, onClose }: {
   patient: Patient;
   asked: Asked[];
+  chosen: string | null;
+  onChoose: (model: string) => void;
   onAsked: (asked: Asked) => void;
   onCite: (cited: Cited) => void;
   onClose: () => void;
@@ -270,15 +311,18 @@ export function ChatPanel({ patient, asked, onAsked, onCite, onClose }: {
   const messages = useRef<HTMLDivElement>(null);
   const status = useQuery({ queryKey: ["status"], queryFn: api.status, refetchInterval: 30_000 });
   const ask = useMutation({
-    mutationFn: ({ kind, question }: { kind: Kind; question?: string; label: string }) =>
-      api.ask({ patient_id: patient.id, kind, ...(question ? { question } : {}) }),
-    onSuccess: ({ id }, { label, question }) => {
-      if (question) setText("");
-      onAsked({ id, label });
+    mutationFn: ({ kind, question, model }: Request) =>
+      api.ask({ patient_id: patient.id, kind, ...(question ? { question } : {}), model }),
+    onSuccess: ({ id }, request) => {
+      if (request.question) setText("");
+      onAsked({ id, ...request });
     },
     onSettled: () => status.refetch(),
   });
-  const down = status.isError || status.data?.available === false;
+  const models = status.data?.models ?? [];
+  const current = models.find((model) => model.id === chosen) ?? models[0];
+  const other = models.find((model) => model.id !== current?.id && model.available);
+  const down = status.isError || current?.available === false;
   const limited = !down && status.data?.remaining === 0;
   useEffect(() => panel.current?.focus(), []);
   useEffect(() => {
@@ -287,12 +331,17 @@ export function ChatPanel({ patient, asked, onAsked, onCite, onClose }: {
   }, [asked.length, down, limited]);
 
   const error = ask.error instanceof ApiError ? ask.error : null;
-  const ready = Boolean(status.data) && !down && !limited && !ask.isPending;
+  const ready = Boolean(current) && !down && !limited && !ask.isPending;
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     const question = text.trim();
-    if (ready && question) ask.mutate({ kind: "question", question, label: question });
+    if (ready && question) ask.mutate({ kind: "question", question, label: question, model: current!.id });
+  };
+  const run = (kind: Kind, label: string) => ask.mutate({ kind, label, model: current!.id });
+  const choose = (model: string) => {
+    if (error) ask.reset();
+    onChoose(model);
   };
   const keys = (event: KeyboardEvent) => {
     if (event.key === "Escape") onClose();
@@ -307,6 +356,7 @@ export function ChatPanel({ patient, asked, onAsked, onCite, onClose }: {
           <Icon name="close" />
         </button>
       </header>
+      {current && models.length > 1 ? <ModelSwitch models={models} current={current} onChoose={choose} /> : null}
       <div className="messages" ref={messages}>
         {asked.length === 0 && !down && !limited ? (
           <>
@@ -317,7 +367,7 @@ export function ChatPanel({ patient, asked, onAsked, onCite, onClose }: {
             <div className="workflows">
               <h4>Run a workflow</h4>
               {WORKFLOWS.map((item) => (
-                <button key={item.kind} type="button" className="workflow" disabled={!ready} onClick={() => ask.mutate({ kind: item.kind, label: item.title })}>
+                <button key={item.kind} type="button" className="workflow" disabled={!ready} onClick={() => run(item.kind, item.title)}>
                   <Icon name={item.icon} />
                   <span>
                     <strong>{item.title}</strong>
@@ -329,15 +379,41 @@ export function ChatPanel({ patient, asked, onAsked, onCite, onClose }: {
           </>
         ) : null}
         {asked.map((item) => (
-          <Exchange key={item.id} asked={item} patient={patient} onCite={onCite} />
+          <Exchange
+            key={item.id}
+            asked={item}
+            patient={patient}
+            other={limited || ask.isPending ? undefined : models.find((model) => model.id !== item.model && model.available)}
+            onRetry={(request) => {
+              choose(request.model);
+              ask.mutate(request);
+            }}
+            onCite={onCite}
+          />
         ))}
         {down ? (
           <div className="notice" role="status">
-            <Status tone="warn">AI chat is unavailable</Status>
-            <p>The model can’t be reached right now. The chart still works.</p>
-            <button type="button" className="btn btn-primary" onClick={() => status.refetch()} disabled={status.isFetching}>
-              Try again
-            </button>
+            <Status tone="warn">
+              {status.isError ? "AI chat is unavailable" : other || models.length === 1 ? `${current!.name} isn’t available` : "No AI model is available"}
+            </Status>
+            <p>
+              {status.isError
+                ? "The audit service can’t be reached. The chart still works."
+                : other
+                  ? `It may be off or disconnected. You can switch to ${other.name}, or try again later.`
+                  : "It may be off or disconnected. The chart still works. Try again later."}
+            </p>
+            <div className="actions">
+              {other && !status.isError ? (
+                <button type="button" className="btn btn-primary" onClick={() => choose(other.id)}>
+                  Use {other.name}
+                </button>
+              ) : null}
+              <button type="button" className="btn" onClick={() => status.refetch()} disabled={status.isFetching}>
+                Try again
+              </button>
+            </div>
+            {other && !status.isError ? <Outside model={other} /> : null}
           </div>
         ) : null}
         {limited ? (
@@ -355,7 +431,7 @@ export function ChatPanel({ patient, asked, onAsked, onCite, onClose }: {
         {asked.length > 0 && !down && !limited ? (
           <div className="workflow-row" role="group" aria-label="Run a workflow">
             {WORKFLOWS.map((item) => (
-              <button key={item.kind} type="button" className="chip" disabled={!ready} onClick={() => ask.mutate({ kind: item.kind, label: item.title })}>
+              <button key={item.kind} type="button" className="chip" disabled={!ready} onClick={() => run(item.kind, item.title)}>
                 {item.title}
               </button>
             ))}
@@ -375,8 +451,8 @@ export function ChatPanel({ patient, asked, onAsked, onCite, onClose }: {
             rows={1}
             maxLength={500}
             value={text}
-            disabled={down || limited || !status.data}
-            placeholder={down ? "Chat is unavailable" : limited ? "Limit reached" : "Ask a question about this chart"}
+            disabled={down || limited || !current}
+            placeholder={down ? "Can’t send right now" : limited ? "Limit reached" : "Ask a question about this chart"}
             onChange={(event) => {
               setText(event.target.value);
               if (error) ask.reset();
@@ -393,8 +469,8 @@ export function ChatPanel({ patient, asked, onAsked, onCite, onClose }: {
           </button>
         </div>
         <p className="small">
-          {status.data?.outside_service
-            ? `Questions go to ${status.data.outside_service}, an outside AI service that may keep them. `
+          {current?.outside_service
+            ? `Questions go to ${current.outside_service}, an outside AI service that may keep them. `
             : ""}
           Demo only. Don’t enter real patient details.
         </p>

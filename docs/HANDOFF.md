@@ -11,15 +11,16 @@ Branch `feat/chart-chat`, started from `papers/cmpb-submission`. **Nothing from 
 - Records are sealed without a person and always say "Not reviewed by a person". The reviewed clinical path still needs a person.
 - Code works out what is out of range, and fills most of the summary and handoff note. The model writes one part of each.
 - The medication check was removed because it was never right. Old records of it still open.
-- The chat runs on DeepSeek (`deepseek-flash`). Both question sets were run on it twice.
+- The chat has a switch between DeepSeek (`deepseek-flash`, the default) and the local MedGemma. If one is down, it offers the other but never switches by itself.
+- The chat was scored on DeepSeek. Both question sets were run on it twice.
 
-Tests: 397 backend, 28 web, 33 console, all passing.
+Tests: 405 backend, 33 web, 33 console, all passing.
 
 ## DeepSeek setup
 
 The key goes after `CAP_CHAT_LLM_API_KEY=` in `.env`. The owner adds it. Never paste it into a chat or commit it. Restart the API after any change.
 
-`.env` already has the address and `deepseek-flash`. With no key, the chat says it is unavailable. To use the local model instead, empty `CAP_CHAT_LLM_BASE_URL`.
+`.env` already has the address and `deepseek-flash`. With no key, the chat says DeepSeek is unavailable and offers the local model. To use the local model instead, empty `CAP_CHAT_LLM_BASE_URL`.
 
 DeepSeek stores prompts in China, and its privacy policy allows training on them. Whether API use is treated differently was not confirmed. Only the chart chat, with invented patients, may use it; the code refuses other prompts. Keep that rule.
 

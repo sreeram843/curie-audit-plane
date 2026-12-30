@@ -6,11 +6,11 @@ import { type Cited, ChartView } from "./ChartView";
 import { type Asked, ChatPanel } from "./ChatPanel";
 import { Icon, Link, usePath } from "./ui";
 
-// Storage can be missing or blocked by the browser; the theme then lasts for the visit.
-function savedTheme(next?: string): string | null {
+// Storage can be missing or blocked by the browser; a choice then lasts for the visit.
+function saved(key: string, next?: string): string | null {
   try {
-    if (next) window.localStorage.setItem("theme", next);
-    return window.localStorage.getItem("theme");
+    if (next) window.localStorage.setItem(key, next);
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
@@ -18,14 +18,14 @@ function savedTheme(next?: string): string | null {
 
 function useTheme() {
   const [dark, setDark] = useState(() => {
-    const saved = savedTheme();
-    return saved ? saved === "dark" : (window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
+    const theme = saved("theme");
+    return theme ? theme === "dark" : (window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
   });
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
   const toggle = () => {
-    savedTheme(dark ? "light" : "dark");
+    saved("theme", dark ? "light" : "dark");
     setDark(!dark);
   };
   return [dark, toggle] as const;
@@ -37,6 +37,7 @@ export function App() {
   const [menu, setMenu] = useState(false);
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<Record<string, Asked[]>>({});
+  const [model, setModel] = useState(() => saved("chat-model"));
   const [cited, setCited] = useState<Cited>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const [, section, id] = path.split("/");
@@ -115,6 +116,11 @@ export function App() {
           key={patient.id}
           patient={patient}
           asked={asked[patient.id] ?? []}
+          chosen={model}
+          onChoose={(next) => {
+            saved("chat-model", next);
+            setModel(next);
+          }}
           onAsked={(item) => setAsked((all) => ({ ...all, [patient.id]: [...(all[patient.id] ?? []), item] }))}
           onCite={(next) => {
             setCited(next);

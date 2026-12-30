@@ -7,6 +7,7 @@ export type Check = "VERIFIED" | "INCOMPLETE" | "FAILED" | "NOT_RUN" | "TAMPERED
 
 export type TurnSummary = {
   id: string;
+  model?: string | null; // the name a visitor chose; missing on older records
   patient_id: string;
   kind: Kind | "medications"; // the medication check was removed; old records remain
   title: string | null;
@@ -73,7 +74,8 @@ export type Audit = TurnSummary & {
   steps: Step[];
   verification: { status: Check; verified_at: string; reason: string; checks: Record<string, Check> };
 };
-export type ServiceStatus = { available: boolean; limit: number; remaining: number; retry_at: string | null; outside_service?: string | null };
+export type ModelChoice = { id: string; name: string; outside_service: string | null; available: boolean };
+export type ServiceStatus = { limit: number; remaining: number; retry_at: string | null; models: ModelChoice[] };
 
 export class ApiError extends Error {
   constructor(
@@ -106,7 +108,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   status: () => call<ServiceStatus>("/status"),
-  ask: (body: { patient_id: string; kind: Kind; question?: string }) =>
+  ask: (body: { patient_id: string; kind: Kind; question?: string; model: string }) =>
     call<{ id: string }>("/turns", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

@@ -15,8 +15,8 @@ from curie_audit_plane.adapters.factory import (
     model_available,
 )
 from curie_audit_plane.adapters.model_details import SAVED_WEIGHTS, WeightsFingerprint
-from curie_audit_plane.chat import ChatService
-from curie_audit_plane.config import settings
+from curie_audit_plane.chat import ChatModel, ChatService
+from curie_audit_plane.config import Settings, settings
 from curie_audit_plane.evaluation.cohort import (
     MAX_COHORT_SIZE,
     MIN_COHORT_SIZE,
@@ -56,15 +56,36 @@ def _pipeline() -> Pipeline:
     )
 
 
+def chat_models(services: PipelineServices, cfg: Settings) -> list[ChatModel]:
+    """The models a visitor can choose: the chat's own, then the local one if that is different.
+
+    Same stores and keys. Only the chat's own may be hosted; the local one refuses an outside address.
+    """
+    own = cfg.for_chat()
+    outside = hosted_service(own)
+    models = [
+        ChatModel(
+            "hosted" if outside else "local",
+            outside or cfg.llm_label,
+            Pipeline(services, completer=completer_from_settings(own, allow_hosted=True)),
+            lambda: model_available(own, allow_hosted=True),
+            outside_service=outside,
+        )
+    ]
+    if outside and cfg.llm_provider == "openai_compatible":
+        models.append(
+            ChatModel(
+                "local",
+                cfg.llm_label,
+                Pipeline(services, completer=completer_from_settings(cfg)),
+                lambda: model_available(cfg),
+            )
+        )
+    return models
+
+
 def _chat(pipeline: Pipeline) -> ChatService:
-    cfg = settings.for_chat()
-    # Same stores and keys; only the chat's model may be a hosted one.
-    return ChatService(
-        Pipeline(pipeline.services, completer=completer_from_settings(cfg, allow_hosted=True)),
-        settings.chat_db_path,
-        available=lambda: model_available(cfg, allow_hosted=True),
-        outside_service=hosted_service(cfg),
-    )
+    return ChatService(pipeline, settings.chat_db_path, models=chat_models(pipeline.services, settings))
 
 
 def _fingerprint_model(model: str, folder: str, host: str | None) -> None:
