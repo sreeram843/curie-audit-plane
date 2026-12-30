@@ -102,6 +102,8 @@ Each event is canonically serialized before hashing. Events in one transaction l
 
 This provides tamper evidence and provenance verification. It does not prove that the clinical output is correct, that the model is unbiased, or that a compromised signing key was honest before compromise.
 
+Because the key and the records share a computer, whoever controls it could rewrite a record and seal it again. Outside timestamps close that gap once a service is set and copies are kept elsewhere: `curie-audit-plane checkpoint` fingerprints every record and access log and has an RFC 3161 service sign the fingerprint. Design, limits and settings: `docs/design/outside-timestamp.md`. Off by default; no service has been chosen.
+
 ## UI information architecture
 
 The prototype console should have four primary surfaces:

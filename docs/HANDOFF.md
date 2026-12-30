@@ -14,7 +14,7 @@ Branch `feat/chart-chat`, started from `papers/cmpb-submission`. **Nothing from 
 - The chat has a switch between DeepSeek (`deepseek-flash`, the default) and the local MedGemma. If one is down, it offers the other but never switches by itself.
 - The chat was scored on DeepSeek. Both question sets were run on it twice.
 
-Tests: 405 backend, 33 web, 33 console, all passing.
+Tests: 431 backend, 33 web, 33 console, all passing.
 
 ## DeepSeek setup
 
@@ -62,6 +62,7 @@ MedGemma, same questions: 19 of 31 right, 2 incomplete, 10 wrong. Only 3 of the 
 - MedGemma sometimes returns a reply that cannot be used. Cause not found.
 - Local records carry a fingerprint of the model files. Take it again after changing a model: `curie-audit-plane fingerprint-model MODEL FOLDER --host HOST`. DeepSeek offers none.
 - On 2026-12-29 the Mac mini listed `medgemma-1.5-4b-it-mlx`, not the `medgemma-1.5-4b-it-base` that was tested.
+- Outside timestamps are built and tested with a local throwaway service only. The owner still has to choose a real service, how often to run, and where copies go. See `docs/design/outside-timestamp.md`.
 - Both question sets have now been seen. Write a new one before judging the next change.
 
 ## Decisions already made by the owner

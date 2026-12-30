@@ -153,6 +153,17 @@ class AuditStore:
             ).fetchall()
         return [AuditEventRecord.model_validate_json(row[0]) for row in rows]
 
+    def streams(self) -> dict[tuple[str, str], list[str]]:
+        """Every record and access log as stored, unparsed, so damaged rows can still be reported."""
+        found: dict[tuple[str, str], list[str]] = {}
+        with self._lock:
+            for stream, table in (("record", "events"), ("access", "access_events")):
+                for transaction_id, event_json in self._conn.execute(
+                    f"SELECT transaction_id, event_json FROM {table} ORDER BY transaction_id, sequence_number"
+                ):
+                    found.setdefault((stream, transaction_id), []).append(event_json)
+        return found
+
     def last_access_event(self, transaction_id: str) -> AuditEventRecord | None:
         with self._lock:
             row = self._conn.execute(

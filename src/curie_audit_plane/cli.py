@@ -15,6 +15,7 @@ from curie_audit_plane.adapters.factory import (
     model_available,
 )
 from curie_audit_plane.adapters.model_details import SAVED_WEIGHTS, WeightsFingerprint
+from curie_audit_plane.adapters.timestamp import TimestampService
 from curie_audit_plane.chat import ChatModel, ChatService
 from curie_audit_plane.config import Settings, settings
 from curie_audit_plane.evaluation.cohort import (
@@ -25,8 +26,9 @@ from curie_audit_plane.evaluation.cohort import (
 from curie_audit_plane.evaluation.figure import render_cohort_metrics_svg
 from curie_audit_plane.evaluation.report import build_evaluation_report
 from curie_audit_plane.evaluation.study import run_cohort_study
+from curie_audit_plane.integrity.checkpoint import CheckpointError, Checkpoints, TimestampError
 from curie_audit_plane.integrity.signing import generate_keypair
-from curie_audit_plane.models.enums import HumanActionStatus
+from curie_audit_plane.models.enums import HumanActionStatus, VerificationStatus
 from curie_audit_plane.pipeline import Pipeline, PipelineServices
 from curie_audit_plane.store.audit import AuditStore
 from curie_audit_plane.store.content import ProtectedContentStore
@@ -110,6 +112,44 @@ def _fingerprint_model(model: str, folder: str, host: str | None) -> None:
     print(f"{model}: {taken.file_count} files, {taken.size_bytes} bytes, sha256:{taken.files_sha256}")
 
 
+def _checkpoints() -> Checkpoints:
+    if settings.timestamp_ca_file is None:
+        sys.exit("Set CAP_TIMESTAMP_CA_FILE to the timestamp service's root certificate.")
+    return Checkpoints(
+        settings.checkpoint_dir,
+        AuditStore(settings.audit_db_path),
+        TimestampService(settings.timestamp_url, settings.timestamp_ca_file),
+    )
+
+
+def _make_checkpoint() -> int:
+    if not settings.timestamp_url:
+        sys.exit("No timestamp service is set, so nothing was sent. See CAP_TIMESTAMP_URL in .env.example.")
+    try:
+        made = _checkpoints().create()
+    except (CheckpointError, TimestampError) as exc:
+        sys.exit(str(exc))
+    if made is None:
+        print("Nothing new since the last checkpoint.")
+    else:
+        print(f"Checkpoint {made.statement.number} covers {len(made.entries)} records and access logs. Copy it to another place.")
+    return 0
+
+
+def _verify_checkpoints(copies: Path | None) -> int:
+    try:
+        report = _checkpoints().verify(copies)
+    except CheckpointError as exc:
+        sys.exit(str(exc))
+    print(report.status.value)
+    for problem in report.problems:
+        print(f"- {problem}")
+    for number, at in report.stamped:
+        print(f"Checkpoint {number}: stamped {at:%Y-%m-%d %H:%M:%S} UTC")
+    print(f"New or grown since the last checkpoint: {report.uncovered}")
+    return 0 if report.status == VerificationStatus.VERIFIED else 1
+
+
 def _ssh_host(value: str) -> str:
     if value.startswith("-"):
         raise argparse.ArgumentTypeError("not a host name")
@@ -145,6 +185,9 @@ def main(argv: list[str] | None = None) -> int:
     weigh.add_argument("model", help="Model ID, as the model server lists it")
     weigh.add_argument("folder", help="Folder that holds the model files")
     weigh.add_argument("--host", type=_ssh_host, help="Read the folder on this machine over SSH")
+    sub.add_parser("checkpoint", help="Fingerprint every record and have the timestamp service sign it")
+    check = sub.add_parser("verify-checkpoints", help="Compare the records with every checkpoint")
+    check.add_argument("--copies", type=Path, help="Folder with checkpoint copies kept elsewhere")
     serve = sub.add_parser("serve", help="Start the local API")
     serve.add_argument("--host", default=settings.host)
     serve.add_argument("--port", type=int, default=settings.port)
@@ -158,6 +201,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "fingerprint-model":
         _fingerprint_model(args.model, args.folder, args.host)
         return 0
+    if args.command == "checkpoint":
+        return _make_checkpoint()
+    if args.command == "verify-checkpoints":
+        return _verify_checkpoints(args.copies)
     if args.command == "evaluate":
         args.output_dir.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix="curie-evaluation-") as temp_dir:

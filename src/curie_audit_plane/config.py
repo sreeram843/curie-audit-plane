@@ -45,6 +45,14 @@ class Settings(BaseSettings):
             }
         )
 
+    # Outside timestamps for all records. Both are needed; nothing is sent while the address is empty.
+    timestamp_url: str = ""
+    timestamp_ca_file: Path | None = None
+
+    @property
+    def checkpoint_dir(self) -> Path:
+        return self.data_dir / "checkpoints"
+
     @property
     def audit_db_path(self) -> Path:
         return self.data_dir / "audit.sqlite"
